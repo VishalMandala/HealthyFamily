@@ -1,0 +1,361 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import Link from 'next/link';
+import {
+  Plus, Activity, AlertCircle, Calendar, 
+  MoreHorizontal, Pill, X, Users, UserPlus, Copy
+} from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { useProfileStore, useFamilyStore, useMedicationStore, useAppointmentStore } from '@/lib/store';
+import { cn } from '@/lib/utils';
+import { differenceInYears } from 'date-fns';
+
+const avatarColors = ['#171717', '#2563EB', '#059669', '#D97706', '#7C3AED', '#DB2777'];
+
+export default function ProfilesPage() {
+  const { profiles, addProfile } = useProfileStore();
+  const { family } = useFamilyStore();
+  const { getMedicationsForProfile } = useMedicationStore();
+  const { getAppointmentsForProfile } = useAppointmentStore();
+  const [mounted, setMounted] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
+  const [hasConsent, setHasConsent] = useState(false);
+  const [newProfile, setNewProfile] = useState({
+    name: '',
+    dateOfBirth: '',
+    gender: 'other',
+    bloodGroup: 'O+',
+  });
+
+  useEffect(() => { setMounted(true); }, []);
+
+  const handleAddSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newProfile.name || !newProfile.dateOfBirth) return;
+    if (!hasConsent) return;
+
+    const age = differenceInYears(new Date(), new Date(newProfile.dateOfBirth));
+    if (age >= 18) {
+      alert("Privacy Compliance: Individuals 18 or older must be invited using the 'Invite Family Member' code so they can manage their own account and explicitly grant you access.");
+      return;
+    }
+
+    setIsAdding(false);
+
+    // Auto-create family if user doesn't have one yet
+    let targetFamilyId = family?.id;
+    if (!targetFamilyId) {
+      await useFamilyStore.getState().createFamily('My Family', 'Automatically created family');
+      targetFamilyId = useFamilyStore.getState().family?.id;
+    }
+
+    if (!targetFamilyId) {
+      console.error("Failed to acquire a family context for the profile");
+      return;
+    }
+    
+    await addProfile({
+      name: newProfile.name,
+      dateOfBirth: newProfile.dateOfBirth,
+      gender: newProfile.gender as any,
+      bloodGroup: newProfile.bloodGroup as any,
+      familyId: targetFamilyId,
+      conditions: [],
+      allergies: [],
+      surgeries: [],
+      medicalHistory: [],
+      emergencyContacts: [],
+    });
+
+    setNewProfile({ name: '', dateOfBirth: '', gender: 'other', bloodGroup: 'O+' });
+    setHasConsent(false);
+  };
+
+  if (!mounted) {
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="h-8 w-48 bg-muted rounded animate-pulse" />
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <Card key={i} className="h-40 bg-muted/30 animate-pulse border-border/40" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-8 pb-12 max-w-7xl mx-auto">
+      {/* ── Professional Header ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/40 pb-5">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight text-foreground flex items-center gap-2">
+            <Users className="w-5 h-5 text-muted-foreground" />
+            Family Profiles
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Manage health records, medications, and appointments for your family.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button 
+            variant="outline"
+            size="sm"
+            className="h-8 text-xs font-medium px-3 shadow-none rounded-md"
+            onClick={() => {
+              setShowInvite(!showInvite);
+              setIsAdding(false);
+            }}
+          >
+            <UserPlus className="w-3.5 h-3.5 mr-1.5" />
+            Invite Family Member
+          </Button>
+          <Button 
+            variant="default"
+            size="sm"
+            className="h-8 text-xs font-medium px-3 shadow-none rounded-md"
+            onClick={() => {
+              setIsAdding(true);
+              setShowInvite(false);
+            }}
+          >
+            <Plus className="w-3.5 h-3.5 mr-1.5" />
+            Create Managed Profile
+          </Button>
+        </div>
+      </div>
+
+      {/* ── Invite Member Display ── */}
+      <AnimatePresence>
+        {showInvite && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden"
+          >
+            <Card className="border border-primary/20 bg-primary/5 shadow-sm rounded-lg mb-4">
+              <div className="p-4 sm:p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-semibold text-foreground">Invite a Family Member</h3>
+                    <p className="text-xs text-muted-foreground">Share this code with your spouse, parent, or independent child so they can join your family group.</p>
+                  </div>
+                  <button onClick={() => setShowInvite(false)} className="text-muted-foreground hover:text-foreground shrink-0">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                
+                {family?.inviteCode ? (
+                  <div className="flex items-center gap-3 bg-background p-3 rounded-md border border-border w-fit">
+                    <span className="font-mono font-bold text-lg tracking-widest text-primary">{family.inviteCode}</span>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="h-7 px-2"
+                      onClick={() => navigator.clipboard.writeText(family.inviteCode)}
+                    >
+                      <Copy className="w-3 h-3 mr-1" /> Copy
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-sm text-amber-600 bg-amber-50 p-3 rounded border border-amber-200">
+                    You must create at least one managed profile to automatically initialize your family group before you can invite others.
+                  </p>
+                )}
+              </div>
+            </Card>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Add Member Form (Compact) ── */}
+      <AnimatePresence>
+        {isAdding && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden"
+          >
+            <Card className="border border-border/60 bg-card/50 backdrop-blur-sm shadow-sm rounded-lg mb-4">
+              <div className="p-4 sm:p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-sm font-semibold text-foreground">New Profile Details</h3>
+                  <button onClick={() => setIsAdding(false)} className="text-muted-foreground hover:text-foreground">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                
+                <form onSubmit={handleAddSubmit} className="space-y-4">
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-foreground">Full Name</label>
+                      <Input 
+                        placeholder="John Doe" 
+                        value={newProfile.name}
+                        onChange={e => setNewProfile({...newProfile, name: e.target.value})}
+                        required
+                        className="h-8 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-foreground">Date of Birth</label>
+                      <Input 
+                        type="date"
+                        value={newProfile.dateOfBirth}
+                        onChange={e => setNewProfile({...newProfile, dateOfBirth: e.target.value})}
+                        required
+                        className="h-8 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-foreground">Gender</label>
+                      <select 
+                        className="w-full h-8 text-sm bg-background border border-input rounded-md px-2 focus:ring-1 focus:ring-ring focus:outline-none"
+                        value={newProfile.gender}
+                        onChange={e => setNewProfile({...newProfile, gender: e.target.value})}
+                      >
+                        <option value="male">Male</option>
+                        <option value="female">Female</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-foreground">Blood Group</label>
+                      <select 
+                        className="w-full h-8 text-sm bg-background border border-input rounded-md px-2 focus:ring-1 focus:ring-ring focus:outline-none"
+                        value={newProfile.bloodGroup}
+                        onChange={e => setNewProfile({...newProfile, bloodGroup: e.target.value})}
+                      >
+                        {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map(bg => (
+                          <option key={bg} value={bg}>{bg}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start gap-2 pt-2 pb-1">
+                    <input 
+                      type="checkbox" 
+                      id="consent-checkbox"
+                      className="mt-1"
+                      checked={hasConsent}
+                      onChange={(e) => setHasConsent(e.target.checked)}
+                      required
+                    />
+                    <label htmlFor="consent-checkbox" className="text-[11px] text-muted-foreground leading-tight">
+                      I legally attest that I am the parent, guardian, or authorized caregiver for this individual, and I have the legal right to manage their health records.
+                    </label>
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <Button type="submit" size="sm" className="h-8 text-xs px-4" disabled={!hasConsent}>
+                      Create Profile
+                    </Button>
+                  </div>
+                </form>
+              </div>
+            </Card>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Profiles Grid ── */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {profiles.map((profile, idx) => {
+          const age = differenceInYears(new Date(), new Date(profile.dateOfBirth));
+          const meds = getMedicationsForProfile(profile.id);
+          const apts = getAppointmentsForProfile(profile.id).filter(a => a.status === 'upcoming');
+          const initials = profile.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+          const color = avatarColors[idx % avatarColors.length];
+          const activeConditions = profile.conditions.filter(c => c.status === 'active');
+
+          return (
+            <Card key={profile.id} className="group relative border border-border/50 bg-card hover:border-border/80 transition-all duration-200 shadow-sm hover:shadow-md flex flex-col rounded-lg">
+              <div className="p-4 flex-1">
+                {/* Header: Avatar, Info, Actions */}
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-3">
+                    <Avatar className="w-10 h-10 border border-border/50 shadow-sm">
+                      <AvatarFallback className="text-xs font-semibold text-white" style={{ backgroundColor: color }}>
+                        {initials}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground leading-none">{profile.name}</h3>
+                      <div className="flex items-center gap-1.5 mt-1.5 text-[11px] text-muted-foreground font-medium">
+                        <span>{age} yrs</span>
+                        <span className="w-[3px] h-[3px] rounded-full bg-border" />
+                        <span className="capitalize">{profile.gender}</span>
+                        <span className="w-[3px] h-[3px] rounded-full bg-border" />
+                        <span className="text-red-500 font-semibold">{profile.bloodGroup}</span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <button className="text-muted-foreground hover:text-foreground p-1 rounded-md hover:bg-muted transition-colors opacity-0 group-hover:opacity-100">
+                    <MoreHorizontal className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Status Badges */}
+                <div className="mt-4 space-y-2">
+                  {activeConditions.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {activeConditions.map((c) => (
+                        <Badge key={c.id} variant="secondary" className="px-1.5 py-0 text-[10px] font-medium bg-secondary text-secondary-foreground border-border/50 rounded-sm">
+                          <Activity className="w-3 h-3 mr-1" />
+                          {c.name}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+
+                  {profile.allergies.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {profile.allergies.map((a) => (
+                        <Badge key={a.id} variant="outline" className="px-1.5 py-0 text-[10px] font-medium text-red-600 dark:text-red-400 border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 rounded-sm">
+                          <AlertCircle className="w-3 h-3 mr-1" />
+                          {a.name}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                  
+                  {activeConditions.length === 0 && profile.allergies.length === 0 && (
+                    <p className="text-[11px] text-muted-foreground">No active conditions recorded.</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Minimal Footer Stats */}
+              <div className="px-4 py-3 border-t border-border/40 bg-muted/10 flex items-center justify-between">
+                <div className="flex gap-4">
+                  <Link href="/medications" className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors">
+                    <Pill className="w-3.5 h-3.5" />
+                    <span>{meds.length} Meds</span>
+                  </Link>
+                  <Link href="/appointments" className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors">
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span>{apts.length} Appts</span>
+                  </Link>
+                </div>
+                <Link href={`/profiles/${profile.id}`} className="text-[11px] font-medium text-primary hover:underline">
+                  View full
+                </Link>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

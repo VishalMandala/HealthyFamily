@@ -1,0 +1,211 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
+import {
+  Bell, Menu, Search, Sun, Moon, ChevronDown,
+} from 'lucide-react';
+import { useTheme } from 'next-themes';
+import { cn } from '@/lib/utils';
+import { useUIStore, useNotificationStore, useAuthStore } from '@/lib/store';
+import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+
+function getPageTitle(pathname: string): string {
+  const titles: Record<string, string> = {
+    '/dashboard': 'Dashboard',
+    '/family': 'Family',
+    '/profiles': 'Profiles',
+    '/vault': 'Health Vault',
+    '/medications': 'Medications',
+    '/appointments': 'Appointments',
+    '/prescriptions': 'Prescriptions',
+    '/vaccinations': 'Smart Vaccination Tracker',
+    '/intelligence': 'Health Timeline Intelligence',
+    '/ai-companion': 'AI Companion',
+    '/emergency': 'Emergency Card',
+    '/pregnancy': 'Pregnancy Companion',
+    '/settings': 'Settings',
+    '/doctor-dashboard': 'Doctor Dashboard',
+    '/doctor-dashboard/appointments': 'Appointments',
+    '/doctor-dashboard/patients': 'Patients',
+    '/doctor-dashboard/hospitals': 'Hospitals',
+    '/doctor-dashboard/settings': 'Settings',
+  };
+  return titles[pathname] || 'HealthyFamily';
+}
+
+function getPageBreadcrumb(pathname: string): string | null {
+  const breadcrumbs: Record<string, string> = {
+    '/dashboard': 'Overview',
+    '/profiles': 'Family · Profiles',
+    '/vault': 'Records · Vault',
+    '/medications': 'Records · Medications',
+    '/appointments': 'Records · Appointments',
+    '/doctors': 'Care · Doctors',
+    '/visits': 'Care · Visits',
+    '/prescriptions': 'Care · Prescriptions',
+    '/fitness': 'Wellness · Fitness',
+    '/fitness/devices': 'Wellness · Connected Apps',
+    '/vaccinations': 'Wellness · Vaccinations',
+    '/intelligence': 'Wellness · Intelligence',
+    '/ai-companion': 'Family · AI Companion',
+    '/pregnancy': 'Family · Pregnancy',
+  };
+  return breadcrumbs[pathname] || null;
+}
+
+import { useRouter } from 'next/navigation';
+
+export function Header() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { setMobileSidebarOpen } = useUIStore();
+  const { notifications } = useNotificationStore();
+  const { markAllAsRead } = useNotificationStore();
+  const { user, logout } = useAuthStore();
+
+  const handleLogout = () => {
+    logout();
+    router.push('/');
+  };
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => { setMounted(true); }, []);
+
+  const unreadCount = notifications.filter(n => !n.read).length;
+  const pageTitle = getPageTitle(pathname);
+  const breadcrumb = getPageBreadcrumb(pathname);
+
+  const initials = user?.name
+    ? user.name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
+    : 'U';
+
+  if (!mounted) {
+    return (
+      <header className="sticky top-0 z-30 h-16 border-b border-border bg-background">
+        <div className="flex items-center justify-between h-full px-6 lg:px-10" />
+      </header>
+    );
+  }
+
+  return (
+    <header className="sticky top-0 z-30 h-16 border-b border-border bg-background/95 backdrop-blur-sm">
+      <div className="flex items-center justify-between h-full px-6 lg:px-10">
+        {/* Left: Mobile menu + title */}
+        <div className="flex items-center gap-4">
+          <button
+            className="lg:hidden p-2 rounded-lg hover:bg-muted transition-colors touch-target"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open menu"
+          >
+            <Menu className="w-5 h-5 text-muted-foreground" />
+          </button>
+          <div>
+            {breadcrumb && (
+              <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">
+                {breadcrumb}
+              </p>
+            )}
+            <h1 className="text-lg font-bold text-foreground tracking-tight">{pageTitle}</h1>
+          </div>
+        </div>
+
+        {/* Right: Actions */}
+        <div className="flex items-center gap-1.5">
+          {/* Theme toggle */}
+          <button
+            className="p-2.5 rounded-lg hover:bg-muted transition-colors touch-target"
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+          >
+            {theme === 'dark' ? (
+              <Sun className="w-[18px] h-[18px] text-muted-foreground" />
+            ) : (
+              <Moon className="w-[18px] h-[18px] text-muted-foreground" />
+            )}
+          </button>
+
+          {/* Notifications */}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className="relative p-2.5 rounded-lg hover:bg-muted transition-colors touch-target"
+              aria-label={`${unreadCount} unread notifications`}
+            >
+              <Bell className="w-[18px] h-[18px] text-muted-foreground" />
+              {unreadCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-destructive text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                  {unreadCount}
+                </span>
+              )}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-80">
+              <DropdownMenuLabel className="flex items-center justify-between">
+                <span>Notifications</span>
+                {unreadCount > 0 && (
+                  <button
+                    className="text-xs text-primary hover:underline"
+                    onClick={markAllAsRead}
+                  >
+                    Mark all read
+                  </button>
+                )}
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {notifications.slice(0, 5).map((n) => (
+                <DropdownMenuItem key={n.id} className="flex flex-col items-start gap-1 py-3 cursor-pointer">
+                  <div className="flex items-center gap-2 w-full">
+                    <span className="text-sm font-medium line-clamp-1">{n.title}</span>
+                    {!n.read && <span className="w-2 h-2 bg-primary rounded-full flex-shrink-0" />}
+                  </div>
+                  <span className="text-xs text-muted-foreground line-clamp-2">{n.message}</span>
+                </DropdownMenuItem>
+              ))}
+              {notifications.length === 0 && (
+                <div className="py-6 text-center text-sm text-muted-foreground">
+                  No notifications
+                </div>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {/* Divider */}
+          <div className="w-px h-6 bg-border mx-1.5 hidden md:block" />
+
+          {/* User menu */}
+          <DropdownMenu>
+            <DropdownMenuTrigger className="flex items-center gap-2.5 p-1.5 rounded-lg hover:bg-muted transition-colors touch-target">
+              <Avatar className="w-8 h-8">
+                <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
+              <span className="hidden md:block text-sm font-semibold text-foreground">{user?.name}</span>
+              <ChevronDown className="hidden md:block w-3.5 h-3.5 text-muted-foreground" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel>
+                <div className="flex flex-col">
+                  <span className="text-sm font-medium">{user?.name}</span>
+                  <span className="text-xs text-muted-foreground">{user?.email}</span>
+                </div>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem>Profile</DropdownMenuItem>
+              <DropdownMenuItem>Settings</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleLogout} className="text-destructive">
+                Sign out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,17 @@
+{
+  "name": "HealthyFamily OS",
+  "short_name": "HealthyFamily",
+  "description": "The healthcare operating system for Indian families.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563EB",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "192x192",
+      "type": "image/x-icon",
+      "purpose": "any"
+    }
+  ]
+}
