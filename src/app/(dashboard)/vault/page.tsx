@@ -5,21 +5,28 @@ import Image from 'next/image';
 import {
   FolderHeart, Upload, Search, Grid3X3, List,
   FileText, File, Eye, Trash2, X, CheckCircle2,
-  CloudUpload, FileImage, FileScan, Shield,
+  CloudUpload, FileImage, FileScan, Shield, User
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useVaultStore, useProfileStore, useHealthIntelligenceStore } from '@/lib/store';
+import { useProfileStore, useHealthIntelligenceStore } from '@/lib/store';
 import { DOCUMENT_CATEGORIES } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { createClient } from '@/lib/supabase/client';
+import { toast } from 'sonner';
 
 export default function VaultPage() {
-  const { documents, searchQuery, selectedCategory, setSearchQuery, setSelectedCategory, addDocument, initialize } = useVaultStore();
   const { profiles } = useProfileStore();
+  const [documents, setDocuments] = useState<any[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
+  const currentProfileId = activeProfileId || profiles[0]?.id;
+
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [mounted, setMounted] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -30,8 +37,35 @@ export default function VaultPage() {
 
   useEffect(() => { 
     setMounted(true); 
-    initialize();
-  }, [initialize]);
+  }, []);
+
+  useEffect(() => {
+    if (currentProfileId) {
+      fetchDocuments(currentProfileId);
+    }
+  }, [currentProfileId]);
+
+  const fetchDocuments = async (profileId: string) => {
+    const { data, error } = await supabase
+      .from('vault_documents')
+      .select('*')
+      .eq('profile_id', profileId)
+      .order('created_at', { ascending: false });
+    
+    if (data) {
+      // Map to camelCase for UI compatibility if needed, or just use as is
+      setDocuments(data.map(d => ({
+        id: d.id,
+        profileId: d.profile_id,
+        title: d.title,
+        category: d.category,
+        fileUrl: d.file_url,
+        date: d.date,
+        tags: d.tags,
+        fileType: d.file_type
+      })));
+    }
+  };
 
   if (!mounted) return <div className="animate-pulse space-y-4"><div className="h-12 bg-muted rounded-xl" /><div className="h-64 bg-muted rounded-xl" /></div>;
 
@@ -60,6 +94,11 @@ export default function VaultPage() {
   };
 
   const processUpload = async (files: FileList | File[]) => {
+    if (!currentProfileId) {
+      toast.error("Please select a profile first");
+      return;
+    }
+
     const fileArray = Array.from(files);
     const newUploads = fileArray.map(f => ({
       name: f.name,
@@ -72,8 +111,6 @@ export default function VaultPage() {
     const { data: userData } = await supabase.auth.getUser();
     const userId = userData.user?.id;
     if (!userId) return;
-    
-    const profileId = profiles[0]?.id || '';
 
     for (let index = 0; index < fileArray.length; index++) {
       const file = fileArray[index];
@@ -81,7 +118,6 @@ export default function VaultPage() {
       const totalIndex = currentLength + index;
 
       try {
-        // Determine file type
         const ext = file.name.split('.').pop()?.toLowerCase() || '';
         let type: 'pdf' | 'image' | 'dicom' | 'other' = 'other';
         if (['pdf'].includes(ext)) type = 'pdf';
@@ -90,20 +126,17 @@ export default function VaultPage() {
 
         const category = type === 'dicom' ? 'scan' : (type === 'image' ? 'prescription' : 'lab_report');
 
-        // 1. Upload to Supabase Storage
-        const fileName = `${profileId}/${Date.now()}_${file.name}`;
+        const fileName = `${currentProfileId}/${Date.now()}_${file.name}`;
         const { data: storageData, error: storageError } = await supabase.storage
           .from('vault_files')
           .upload(fileName, file, { cacheControl: '3600', upsert: false });
 
         if (storageError) throw storageError;
 
-        // 2. Get Public URL
         const { data: { publicUrl } } = supabase.storage.from('vault_files').getPublicUrl(storageData.path);
 
-        // 3. Add to Vault DB
         const docRecord = {
-          profile_id: profileId,
+          profile_id: currentProfileId,
           uploaded_by: userId,
           title: file.name.replace(`.${ext}`, ''),
           category: category,
@@ -117,55 +150,16 @@ export default function VaultPage() {
         const { data: dbDoc, error: dbError } = await supabase.from('vault_documents').insert(docRecord).select().single();
         if (dbError) throw dbError;
 
-        // 4. Update Local Store
-        addDocument({
+        setDocuments(prev => [{
           id: dbDoc.id,
           profileId: dbDoc.profile_id,
-          uploadedBy: dbDoc.uploaded_by,
           title: dbDoc.title,
           category: dbDoc.category,
-          fileType: dbDoc.file_type as any,
-          fileSize: dbDoc.file_size,
-          date: dbDoc.date,
-          tags: dbDoc.tags || [],
           fileUrl: dbDoc.file_url,
-          createdAt: dbDoc.created_at,
-          updatedAt: dbDoc.updated_at,
-        });
-
-        // Try AI Processing optionally
-        try {
-          const base64Data = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.readAsDataURL(file);
-            reader.onload = () => resolve((reader.result as string).split(',')[1]);
-            reader.onerror = error => reject(error);
-          });
-          
-          fetch('/api/parse-lab', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ base64Data, mimeType: file.type })
-          }).then(res => res.json()).then(data => {
-            if (data.metrics && Array.isArray(data.metrics)) {
-              data.metrics.forEach((m: any) => {
-                useHealthIntelligenceStore.getState().addMetric({
-                  id: `metric-${Date.now()}-${Math.random()}`,
-                  profileId,
-                  type: m.type,
-                  value: m.value,
-                  unit: m.unit || '',
-                  date: m.date || new Date().toISOString(),
-                  trend: 'stable',
-                  createdAt: new Date().toISOString(),
-                  updatedAt: new Date().toISOString(),
-                });
-              });
-            }
-          }).catch(console.error);
-        } catch (e) {
-          console.error('AI parsing skipped', e);
-        }
+          date: dbDoc.date,
+          tags: dbDoc.tags,
+          fileType: dbDoc.file_type
+        }, ...prev]);
 
         setUploadingFiles(prev =>
           prev.map((f, i) => i === totalIndex ? { ...f, progress: 100, status: 'done' } : f)
@@ -205,25 +199,40 @@ export default function VaultPage() {
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     try {
-      const doc = documents.find((d: any) => d.id === id);
-      if (doc) {
-        // extract path from public URL if possible, or just delete from DB and let storage bucket lifecycle handle it
-        await supabase.from('vault_documents').delete().eq('id', id);
-        useVaultStore.setState(state => ({ documents: state.documents.filter(d => d.id !== id) }));
-      }
+      await supabase.from('vault_documents').delete().eq('id', id);
+      setDocuments(prev => prev.filter(d => d.id !== id));
+      toast.success("Document deleted");
     } catch (e) {
       console.error(e);
+      toast.error("Failed to delete document");
     }
   };
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6 animate-fade-in pb-10">
+      
+      {/* Profile Selector */}
+      <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
+        {profiles.map((profile) => (
+          <button
+            key={profile.id}
+            onClick={() => setActiveProfileId(profile.id)}
+            className={`px-4 py-2 rounded-full text-sm font-semibold transition-all flex-shrink-0 flex items-center gap-2 ${
+              currentProfileId === profile.id
+                ? 'bg-foreground text-background shadow-md'
+                : 'bg-card border text-muted-foreground hover:bg-muted'
+            }`}
+          >
+            <User className="w-4 h-4" />
+            {profile.name}
+          </button>
+        ))}
+      </div>
+
       {/* Header with upload */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <p className="text-sm text-muted-foreground">
-            {documents.length} document{documents.length !== 1 ? 's' : ''} stored securely
-          </p>
+          <h2 className="text-2xl font-bold tracking-tight">Health Vault</h2>
           <div className="flex items-center gap-1.5 mt-1">
             <Shield className="w-3.5 h-3.5 text-[#22C55E]" />
             <span className="text-xs text-[#22C55E] font-medium">End-to-end encrypted · HIPAA compliant</span>
@@ -263,18 +272,11 @@ export default function VaultPage() {
           {isDragOver ? 'Drop files here!' : 'Drag & drop your health documents'}
         </h3>
         <p className="text-sm text-muted-foreground mt-2">
-          Upload prescriptions, lab reports, scans, and insurance documents.
+          Upload prescriptions, lab reports, scans, and insurance documents for {getProfileName(currentProfileId!)}.
         </p>
         <p className="text-xs text-muted-foreground mt-1">
           Supported: PDF, JPEG, PNG, DICOM · Max 25MB per file
         </p>
-        <div className="flex flex-wrap justify-center items-center gap-2 mt-6">
-          {DOCUMENT_CATEGORIES.slice(0, 5).map(cat => (
-            <Badge key={cat.value} variant="secondary" className="px-2.5 py-1 text-xs font-medium bg-muted/50 text-muted-foreground border border-border/50 rounded-md">
-              <span className="mr-1.5">{cat.icon}</span> {cat.label}
-            </Badge>
-          ))}
-        </div>
       </div>
 
       {/* Upload Progress Modal */}

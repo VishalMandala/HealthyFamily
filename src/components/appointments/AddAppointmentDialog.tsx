@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { useProfileStore, useDoctorStore, useAppointmentStore } from '@/lib/store';
 import { APPOINTMENT_TYPES } from '@/lib/constants';
 
@@ -25,6 +26,7 @@ export function AddAppointmentDialog({
   const [hospital, setHospital] = useState('');
   const [dateTime, setDateTime] = useState('');
   const [notes, setNotes] = useState('');
+  const [syncToGoogle, setSyncToGoogle] = useState(true);
 
   const handleSave = async () => {
     if (!profileId || !title || !dateTime) return;
@@ -47,7 +49,7 @@ export function AddAppointmentDialog({
       updatedAt: new Date().toISOString(),
     };
 
-    await addAppointment(apt);
+    await addAppointment(apt, syncToGoogle);
     onOpenChange(false);
     
     // Reset form
@@ -58,6 +60,7 @@ export function AddAppointmentDialog({
     setHospital('');
     setDateTime('');
     setNotes('');
+    setSyncToGoogle(true);
   };
 
   return (
@@ -131,6 +134,16 @@ export function AddAppointmentDialog({
             <Label>Notes (Optional)</Label>
             <Input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Any specific instructions" />
           </div>
+        </div>
+        <div className="flex items-center space-x-2 py-2">
+          <Switch 
+            id="sync-calendar" 
+            checked={syncToGoogle} 
+            onCheckedChange={setSyncToGoogle} 
+          />
+          <Label htmlFor="sync-calendar" className="cursor-pointer">
+            Automatically sync to Google Calendar
+          </Label>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>

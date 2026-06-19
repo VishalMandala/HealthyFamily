@@ -11,7 +11,7 @@ import { useUIStore, useNotificationStore, useAuthStore } from '@/lib/store';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuGroup,
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
@@ -69,9 +69,9 @@ export function Header() {
   const { markAllAsRead } = useNotificationStore();
   const { user, logout } = useAuthStore();
 
-  const handleLogout = () => {
-    logout();
-    router.push('/');
+  const handleLogout = async () => {
+    await logout();
+    window.location.href = '/';
   };
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
@@ -157,20 +157,22 @@ export function Header() {
                 )}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              {notifications.slice(0, 5).map((n) => (
-                <DropdownMenuItem key={n.id} className="flex flex-col items-start gap-1 py-3 cursor-pointer">
-                  <div className="flex items-center gap-2 w-full">
-                    <span className="text-sm font-medium line-clamp-1">{n.title}</span>
-                    {!n.read && <span className="w-2 h-2 bg-primary rounded-full flex-shrink-0" />}
+              <DropdownMenuGroup>
+                {notifications.slice(0, 5).map((n) => (
+                  <DropdownMenuItem key={n.id} className="flex flex-col items-start gap-1 py-3 cursor-pointer">
+                    <div className="flex items-center gap-2 w-full">
+                      <span className="text-sm font-medium line-clamp-1">{n.title}</span>
+                      {!n.read && <span className="w-2 h-2 bg-primary rounded-full flex-shrink-0" />}
+                    </div>
+                    <span className="text-xs text-muted-foreground line-clamp-2">{n.message}</span>
+                  </DropdownMenuItem>
+                ))}
+                {notifications.length === 0 && (
+                  <div className="py-6 text-center text-sm text-muted-foreground">
+                    No notifications
                   </div>
-                  <span className="text-xs text-muted-foreground line-clamp-2">{n.message}</span>
-                </DropdownMenuItem>
-              ))}
-              {notifications.length === 0 && (
-                <div className="py-6 text-center text-sm text-muted-foreground">
-                  No notifications
-                </div>
-              )}
+                )}
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
 
@@ -196,12 +198,16 @@ export function Header() {
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem>Profile</DropdownMenuItem>
-              <DropdownMenuItem>Settings</DropdownMenuItem>
+              <DropdownMenuGroup>
+                <DropdownMenuItem>Profile</DropdownMenuItem>
+                <DropdownMenuItem>Settings</DropdownMenuItem>
+              </DropdownMenuGroup>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleLogout} className="text-destructive">
-                Sign out
-              </DropdownMenuItem>
+              <DropdownMenuGroup>
+                <DropdownMenuItem onClick={handleLogout} className="text-destructive">
+                  Sign out
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

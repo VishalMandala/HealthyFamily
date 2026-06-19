@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useProfileStore, useFamilyStore, useMedicationStore, useAppointmentStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
@@ -166,8 +167,8 @@ export default function ProfilesPage() {
                     </Button>
                   </div>
                 ) : (
-                  <p className="text-sm text-amber-600 bg-amber-50 p-3 rounded border border-amber-200">
-                    You must create at least one managed profile to automatically initialize your family group before you can invite others.
+                  <p className="text-sm text-muted-foreground animate-pulse">
+                    Initializing your unique family code...
                   </p>
                 )}
               </div>
@@ -188,10 +189,14 @@ export default function ProfilesPage() {
             <Card className="border border-border/60 bg-card/50 backdrop-blur-sm shadow-sm rounded-lg mb-4">
               <div className="p-4 sm:p-5">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-sm font-semibold text-foreground">New Profile Details</h3>
-                  <button onClick={() => setIsAdding(false)} className="text-muted-foreground hover:text-foreground">
-                    <X className="w-4 h-4" />
-                  </button>
+                  <h3 className="text-sm font-semibold text-foreground">
+                    {profiles.length === 0 ? 'Complete Your Primary Profile' : 'Add Managed Profile (Dependent)'}
+                  </h3>
+                  {profiles.length > 0 && (
+                    <button onClick={() => setIsAdding(false)} className="text-muted-foreground hover:text-foreground">
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
                 
                 <form onSubmit={handleAddSubmit} className="space-y-4">
@@ -218,47 +223,57 @@ export default function ProfilesPage() {
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-foreground">Gender</label>
-                      <select 
-                        className="w-full h-8 text-sm bg-background border border-input rounded-md px-2 focus:ring-1 focus:ring-ring focus:outline-none"
+                      <Select 
                         value={newProfile.gender}
-                        onChange={e => setNewProfile({...newProfile, gender: e.target.value})}
+                        onValueChange={val => setNewProfile({...newProfile, gender: val})}
                       >
-                        <option value="male">Male</option>
-                        <option value="female">Female</option>
-                        <option value="other">Other</option>
-                      </select>
+                        <SelectTrigger className="h-8 text-sm">
+                          <SelectValue placeholder="Select gender" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="male">Male</SelectItem>
+                          <SelectItem value="female">Female</SelectItem>
+                          <SelectItem value="other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-foreground">Blood Group</label>
-                      <select 
-                        className="w-full h-8 text-sm bg-background border border-input rounded-md px-2 focus:ring-1 focus:ring-ring focus:outline-none"
+                      <Select 
                         value={newProfile.bloodGroup}
-                        onChange={e => setNewProfile({...newProfile, bloodGroup: e.target.value})}
+                        onValueChange={val => setNewProfile({...newProfile, bloodGroup: val})}
                       >
-                        {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map(bg => (
-                          <option key={bg} value={bg}>{bg}</option>
-                        ))}
-                      </select>
+                        <SelectTrigger className="h-8 text-sm">
+                          <SelectValue placeholder="Select blood group" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map(bg => (
+                            <SelectItem key={bg} value={bg}>{bg}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                   
-                  <div className="flex items-start gap-2 pt-2 pb-1">
-                    <input 
-                      type="checkbox" 
-                      id="consent-checkbox"
-                      className="mt-1"
-                      checked={hasConsent}
-                      onChange={(e) => setHasConsent(e.target.checked)}
-                      required
-                    />
-                    <label htmlFor="consent-checkbox" className="text-[11px] text-muted-foreground leading-tight">
-                      I legally attest that I am the parent, guardian, or authorized caregiver for this individual, and I have the legal right to manage their health records.
-                    </label>
-                  </div>
+                  {profiles.length > 0 && (
+                    <div className="flex items-start gap-2 pt-2 pb-1">
+                      <input 
+                        type="checkbox" 
+                        id="consent-checkbox"
+                        className="mt-1"
+                        checked={hasConsent}
+                        onChange={(e) => setHasConsent(e.target.checked)}
+                        required
+                      />
+                      <label htmlFor="consent-checkbox" className="text-[11px] text-muted-foreground leading-tight">
+                        I legally attest that I am the parent, guardian, or authorized caregiver for this individual, and I have the legal right to manage their health records.
+                      </label>
+                    </div>
+                  )}
 
                   <div className="flex justify-end pt-2">
-                    <Button type="submit" size="sm" className="h-8 text-xs px-4" disabled={!hasConsent}>
-                      Create Profile
+                    <Button type="submit" size="sm" className="h-8 text-xs px-4" disabled={profiles.length > 0 && !hasConsent}>
+                      {profiles.length === 0 ? 'Save Primary Profile' : 'Create Managed Profile'}
                     </Button>
                   </div>
                 </form>

@@ -73,7 +73,7 @@ interface DoctorState {
   initialized: boolean;
   loading: boolean;
   initialize: () => Promise<void>;
-  addDoctor: (doctor: Omit<DoctorProfile, 'id' | 'createdAt' | 'updatedAt'>) => Promise<DoctorProfile | null>;
+  linkDoctorToFamily: (doctorId: string) => Promise<DoctorProfile | null>;
   updateDoctor: (id: string, updates: Partial<DoctorProfile>) => Promise<void>;
   deleteDoctor: (id: string) => Promise<void>;
   getDoctor: (id: string) => DoctorProfile | undefined;
@@ -142,14 +142,52 @@ export const useDoctorStore = create<DoctorState>()((set, get) => ({
     set({ doctors, doctorHospitals, initialized: true, loading: false });
   },
 
-  addDoctor: async (doctor) => {
+  linkDoctorToFamily: async (doctorId: string) => {
     const supabase = createClient();
-    const dbDoc = doctorToDb(doctor as any);
-    const { data, error } = await supabase.from('doctors').insert(dbDoc).select().single();
-    if (error || !data) return null;
+    
+    // 1. Get the current user's family
+    const { data: userData } = await supabase.auth.getUser();
+    if (!userData.user) return null;
+    
+    const { data: memberData } = await supabase
+      .from('family_members')
+      .select('family_id')
+      .eq('user_id', userData.user.id)
+      .eq('status', 'active')
+      .limit(1)
+      .single();
+      
+    if (!memberData?.family_id) return null;
 
-    const newDoc = mapDbToDoctor(data);
-    set((s) => ({ doctors: [...s.doctors, newDoc] }));
+    // 2. Link the doctor
+    const { error: linkError } = await supabase
+      .from('family_doctors')
+      .insert({
+        family_id: memberData.family_id,
+        doctor_id: doctorId,
+        status: 'active'
+      });
+      
+    if (linkError && linkError.code !== '23505') { // Ignore unique constraint violation
+      console.error('Error linking doctor:', linkError);
+      return null;
+    }
+
+    // 3. Fetch the linked doctor details to add to state
+    const { data: docData, error: docError } = await supabase
+      .from('doctors')
+      .select('*')
+      .eq('id', doctorId)
+      .single();
+      
+    if (docError || !docData) return null;
+
+    const newDoc = mapDbToDoctor(docData);
+    set((s) => ({ 
+      doctors: s.doctors.some(d => d.id === newDoc.id) 
+        ? s.doctors 
+        : [...s.doctors, newDoc] 
+    }));
     return newDoc;
   },
 

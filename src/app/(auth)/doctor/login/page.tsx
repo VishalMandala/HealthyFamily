@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Stethoscope } from 'lucide-react';
 
 export default function DoctorLoginPage() {
   const router = useRouter();
@@ -36,54 +36,51 @@ export default function DoctorLoginPage() {
   };
 
   return (
-    <Card className="border-border shadow-lg">
+    <Card className="border-border shadow-lg max-w-md mx-auto mt-12">
       <CardHeader className="space-y-1 text-center">
-        <CardTitle className="text-2xl">Doctor Portal</CardTitle>
+        <div className="mx-auto w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mb-2">
+          <Stethoscope className="w-6 h-6 text-primary" />
+        </div>
+        <CardTitle className="text-2xl">Provider Login</CardTitle>
         <CardDescription>
-          Sign in to manage your appointments and patients
+          Access the HealthyFamily Doctor Dashboard
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleLogin} className="space-y-4">
           <div className="space-y-2">
-            <label className="text-sm font-medium leading-none" htmlFor="email">Work Email</label>
+            <label className="text-sm font-medium leading-none">Email</label>
             <Input
-              id="email"
               type="email"
-              placeholder="doctor@hospital.com"
+              placeholder="doctor@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              required
-              disabled={loading}
+              required disabled={loading}
               className="h-11"
             />
           </div>
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-medium leading-none" htmlFor="password">Password</label>
-              <Link href="#" className="text-sm text-primary hover:underline">Forgot password?</Link>
-            </div>
+            <label className="text-sm font-medium leading-none">Password</label>
             <Input
-              id="password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              required
-              disabled={loading}
+              required disabled={loading}
               className="h-11"
             />
           </div>
-          <Button type="submit" className="w-full h-11 text-base font-medium" disabled={loading}>
+          
+          <Button type="submit" className="w-full h-11 text-base font-medium mt-2" disabled={loading}>
             {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Signing in...</> : 'Sign In'}
           </Button>
-          
-          <div className="text-center text-sm mt-4">
-            Are you a patient?{' '}
-            <Link href="/login" className="text-primary font-medium hover:underline">
-              Patient Login
-            </Link>
-          </div>
         </form>
+
+        <div className="text-center text-sm mt-6">
+          Not registered as a provider yet?{' '}
+          <Link href="/doctor/register" className="text-primary font-medium hover:underline">
+            Apply for an account
+          </Link>
+        </div>
       </CardContent>
     </Card>
   );

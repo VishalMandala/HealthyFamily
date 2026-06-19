@@ -5,62 +5,67 @@ import { createClient } from '@/lib/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Search, MapPin, Star, UserPlus, CheckCircle2, Clock, Building2 } from 'lucide-react';
+import { Search, MapPin, Star, CalendarPlus, CheckCircle2, Navigation } from 'lucide-react';
 import { useFamilyStore } from '@/lib/store';
+import { DoctorMap } from '@/components/doctors/DoctorMap';
+import { BookAppointmentModal } from '@/components/doctors/BookAppointmentModal';
+import { Building2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+
+import { getGlobalDoctors } from '@/app/actions/doctors';
+import { searchGooglePlaces, PlaceResult } from '@/app/actions/places';
 
 export default function FindDoctorsPage() {
   const [doctors, setDoctors] = useState<any[]>([]);
-  const [connections, setConnections] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [showMap, setShowMap] = useState(false);
+  const [bookingDoctor, setBookingDoctor] = useState<any>(null);
+  const [bookingSuccess, setBookingSuccess] = useState<string | null>(null);
+
   const { family } = useFamilyStore();
   const supabase = createClient();
 
   useEffect(() => {
-    fetchDoctorsAndConnections();
-  }, [family]);
+    const handler = setTimeout(() => {
+      setDebouncedQuery(searchQuery);
+    }, 500);
+    return () => clearTimeout(handler);
+  }, [searchQuery]);
 
-  const fetchDoctorsAndConnections = async () => {
-    if (!family) return;
+  useEffect(() => {
+    fetchDoctors(debouncedQuery);
+  }, [debouncedQuery]);
+
+  const fetchDoctors = async (query: string) => {
     setLoading(true);
 
-    // Fetch doctors with their primary hospitals
-    const { data: allDoctors } = await supabase
-      .from('doctors')
-      .select('*, doctor_hospitals(is_primary, hospitals(*))')
-      .order('name');
+    try {
+      // 1. Fetch Registered Doctors from our Database
+      const registeredDoctors = await getGlobalDoctors();
       
-    // Fetch family's existing connections
-    const { data: existingConnections } = await supabase
-      .from('family_doctors')
-      .select('*')
-      .eq('family_id', family.id);
+      const formattedRegistered = registeredDoctors.map((d: any) => ({
+        ...d,
+        isRegistered: true,
+        address: d.doctor_hospitals?.[0]?.hospitals?.address || `${d.city}, ${d.state}`,
+      }));
 
-    if (allDoctors) {
-      setDoctors(allDoctors);
+      // 2. Fetch Unregistered Doctors from Google Places
+      const googleDoctors = await searchGooglePlaces(query);
+
+      // 3. Merge them (Registered first)
+      setDoctors([...formattedRegistered, ...googleDoctors]);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
     }
-    if (existingConnections) {
-      setConnections(existingConnections);
-    }
-    setLoading(false);
   };
 
-  const handleConnect = async (doctorId: string) => {
-    if (!family) return;
-    
-    // Check if a connection already exists to prevent duplicates
-    if (connections.some(c => c.doctor_id === doctorId)) return;
-
-    // Optimistically update UI
-    setConnections(prev => [...prev, { doctor_id: doctorId, status: 'pending' }]);
-
-    await supabase.from('family_doctors').insert({
-      family_id: family.id,
-      doctor_id: doctorId,
-      status: 'pending'
-    });
-
-    fetchDoctorsAndConnections(); // Refresh
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    fetchDoctors(searchQuery);
   };
 
   const filteredDoctors = doctors.filter(d => 
@@ -70,98 +75,160 @@ export default function FindDoctorsPage() {
     d.city?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const getConnectionStatus = (doctorId: string) => {
-    const conn = connections.find(c => c.doctor_id === doctorId);
-    return conn ? conn.status : null; // 'pending', 'active', or null
-  };
+  const mappableDoctors = filteredDoctors.filter((d) => d.latitude && d.longitude);
 
   return (
-    <div className="space-y-8 animate-fade-in pb-12">
-      <div>
-        <h2 className="text-3xl font-bold tracking-tight text-foreground text-gradient-primary">Find a Specialist</h2>
-        <p className="text-muted-foreground mt-2 text-lg">Connect with top-rated pediatricians, obstetricians, and general practitioners.</p>
-      </div>
+    <div className="flex flex-col lg:flex-row gap-6 animate-fade-in lg:h-[calc(100vh-100px)] lg:overflow-hidden pb-12 lg:pb-0">
+      
+      {/* Left Column: List & Search */}
+      <div className="w-full lg:w-[400px] xl:w-[450px] flex flex-col shrink-0 h-full lg:overflow-hidden">
+        
+        {/* Header & Search */}
+        <div className="pb-4 shrink-0 px-1">
+          <div className="flex justify-between items-start gap-4 mb-6">
+            <div>
+              <h2 className="text-3xl font-bold tracking-tight text-foreground text-gradient-primary">Find a Specialist</h2>
+              <p className="text-muted-foreground mt-2">Locate and book appointments with top-rated doctors nearby.</p>
+            </div>
+            {/* Mobile Map Toggle */}
+            <Button 
+              variant={showMap ? "secondary" : "outline"} 
+              className="lg:hidden gap-2 shrink-0"
+              onClick={() => setShowMap(!showMap)}
+              disabled={mappableDoctors.length === 0}
+            >
+              <Navigation className="w-4 h-4" />
+              {showMap ? 'List' : 'Map'}
+            </Button>
+          </div>
 
-      <div className="relative max-w-xl">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-        <Input
-          placeholder="Search by name, specialty, or city..."
-          className="pl-12 h-14 rounded-2xl bg-card shadow-healthcare-sm border-border/50 text-base focus-visible:ring-primary/50"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-        />
-      </div>
-
-      {loading ? (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 animate-pulse">
-          {[1,2,3].map(i => (
-            <div key={i} className="h-48 bg-muted/50 rounded-2xl border border-border/50" />
-          ))}
+          <div className="relative">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+            <Input
+              placeholder="Search by name, specialty, or city..."
+              className="pl-12 h-14 rounded-2xl bg-card shadow-healthcare-sm border-border/50 text-base focus-visible:ring-primary/50"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
         </div>
-      ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredDoctors.map(doctor => {
-            const status = getConnectionStatus(doctor.id);
-            const primaryHospital = doctor.doctor_hospitals?.find((dh: any) => dh.is_primary)?.hospitals || doctor.doctor_hospitals?.[0]?.hospitals;
 
-            return (
-              <Card key={doctor.id} className="card-healthcare group flex flex-col">
-                <CardContent className="p-6 flex-1 flex flex-col">
-                  <div className="flex justify-between items-start mb-4">
-                    <div className="w-14 h-14 rounded-full bg-gradient-primary flex items-center justify-center text-white font-bold text-xl shadow-glow-blue shrink-0">
-                      {doctor.name.charAt(0)}
-                    </div>
-                    {doctor.rating > 0 && (
-                      <div className="flex items-center gap-1 bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400 px-2.5 py-1 rounded-full text-xs font-semibold">
-                        <Star className="w-3.5 h-3.5 fill-current" />
-                        {doctor.rating}
+        {/* Scrollable List */}
+        <div className={`flex-1 lg:overflow-y-auto px-1 pb-20 lg:pb-6 space-y-4 ${showMap ? 'hidden lg:block' : 'block'} scrollbar-thin scrollbar-thumb-border scrollbar-track-transparent pr-2`}>
+          {loading ? (
+            <div className="space-y-4 animate-pulse">
+              {[1,2,3,4].map(i => (
+                <div key={i} className="h-40 bg-muted/50 rounded-2xl border border-border/50" />
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredDoctors.map(doctor => {
+                const isBooked = bookingSuccess === doctor.id;
+
+                return (
+                  <Card key={doctor.id} className="card-healthcare group flex hover:shadow-lg transition-all relative overflow-hidden border-border/50">
+                    <CardContent className="p-4 flex flex-col sm:flex-row gap-4 w-full">
+                      {/* Left: Avatar */}
+                      <div className={`w-14 h-14 rounded-xl flex items-center justify-center text-white font-bold text-xl shrink-0 ${doctor.isRegistered ? 'bg-gradient-primary shadow-glow-blue' : 'bg-muted-foreground/20 text-muted-foreground shadow-sm'}`}>
+                        {doctor.name.charAt(0)}
                       </div>
-                    )}
-                  </div>
-                  
-                  <h3 className="text-lg font-semibold text-foreground">{doctor.name}</h3>
-                  <p className="text-primary font-medium text-sm mt-1">{doctor.specialization || 'General Practitioner'}</p>
-                  
-                  {primaryHospital && (
-                    <div className="flex items-start gap-2 mt-4 text-sm text-muted-foreground bg-muted/30 p-3 rounded-xl border border-border/50">
-                      <Building2 className="w-4 h-4 mt-0.5 shrink-0 text-primary/70" />
-                      <div>
-                        <p className="font-medium text-foreground">{primaryHospital.name}</p>
-                        <p className="text-xs">{primaryHospital.city}, {primaryHospital.state}</p>
+                      
+                      {/* Right: Info */}
+                      <div className="flex-1 flex flex-col justify-center min-w-0">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 truncate">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="text-lg font-bold text-foreground leading-tight truncate">{doctor.name}</h3>
+                              {doctor.isRegistered && (
+                                <span className="flex items-center gap-1 bg-[#22C55E]/10 text-[#22C55E] text-[10px] uppercase font-bold px-2 py-0.5 rounded-full shrink-0">
+                                  <CheckCircle2 className="w-3 h-3" /> Verified
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-primary font-semibold text-sm mt-0.5 capitalize truncate">{doctor.specialization || 'Clinic'}</p>
+                          </div>
+                          {doctor.rating > 0 && (
+                            <div className="flex items-center gap-1 text-amber-500 font-bold text-sm shrink-0">
+                              <Star className="w-4 h-4 fill-current" />
+                              {doctor.rating} {doctor.userRatingCount ? <span className="text-muted-foreground font-normal text-xs">({doctor.userRatingCount})</span> : ''}
+                            </div>
+                          )}
+                        </div>
+
+                        {doctor.address && (
+                          <p className="text-sm text-muted-foreground mt-2 line-clamp-1 flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{doctor.address}</span>
+                          </p>
+                        )}
+
+                        {/* Actions */}
+                        <div className="mt-4 flex flex-wrap items-center gap-3">
+                          {doctor.isRegistered ? (
+                            isBooked ? (
+                              <Button size="sm" variant="secondary" className="w-full sm:w-auto gap-2 bg-[#22C55E]/10 text-[#22C55E] hover:bg-[#22C55E]/20">
+                                <CheckCircle2 className="w-4 h-4" /> Booked
+                              </Button>
+                            ) : (
+                              <Button size="sm" className="w-full sm:w-auto gap-2 shadow-glow-blue" onClick={() => setBookingDoctor(doctor)}>
+                                <CalendarPlus className="w-4 h-4" /> Book Appt
+                              </Button>
+                            )
+                          ) : (
+                            <Button size="sm" variant="outline" className="w-full sm:w-auto gap-2" onClick={() => doctor.phone ? window.open(`tel:${doctor.phone}`) : alert('Invitation Sent!')}>
+                              {doctor.phone ? 'Call Clinic' : 'Invite'}
+                            </Button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
 
-                  <div className="mt-auto pt-6">
-                    {status === 'active' ? (
-                      <Button variant="secondary" className="w-full gap-2 cursor-default bg-[#22C55E]/10 text-[#22C55E] hover:bg-[#22C55E]/20 hover:text-[#22C55E] border-none shadow-none">
-                        <CheckCircle2 className="w-4 h-4" /> Connected
-                      </Button>
-                    ) : status === 'pending' ? (
-                      <Button variant="outline" className="w-full gap-2 cursor-default bg-amber-50 dark:bg-amber-950 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-900 shadow-none hover:bg-amber-50 dark:hover:bg-amber-950">
-                        <Clock className="w-4 h-4" /> Request Pending
-                      </Button>
-                    ) : (
-                      <Button className="w-full gap-2" onClick={() => handleConnect(doctor.id)}>
-                        <UserPlus className="w-4 h-4" /> Connect with Doctor
-                      </Button>
-                    )}
+              {filteredDoctors.length === 0 && (
+                <div className="py-16 text-center bg-card/50 rounded-2xl border border-border/50">
+                  <div className="w-16 h-16 bg-muted/50 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <Search className="w-8 h-8 text-muted-foreground/50" />
                   </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-
-          {filteredDoctors.length === 0 && (
-            <div className="col-span-full py-16 text-center">
-              <div className="w-20 h-20 bg-muted/50 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Search className="w-10 h-10 text-muted-foreground/50" />
-              </div>
-              <h3 className="text-lg font-medium text-foreground">No doctors found</h3>
-              <p className="text-muted-foreground mt-2">Try adjusting your search filters to find what you're looking for.</p>
+                  <h3 className="text-lg font-medium text-foreground">No doctors found</h3>
+                  <p className="text-muted-foreground mt-2 text-sm">Adjust your search to find specialists nearby.</p>
+                </div>
+              )}
             </div>
           )}
         </div>
+      </div>
+
+      {/* Right Column: Map */}
+      <div className={`flex-1 rounded-3xl overflow-hidden border border-border/50 shadow-xl bg-card relative ${showMap ? 'block h-[400px] lg:h-auto' : 'hidden'} lg:block`}>
+        {mappableDoctors.length > 0 ? (
+          <DoctorMap
+            doctors={mappableDoctors}
+            onDoctorClick={(d) => setBookingDoctor(d)}
+            height="100%"
+          />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-muted/10 text-muted-foreground">
+            <MapPin className="w-12 h-12 mb-4 opacity-20" />
+            <p>No map data available</p>
+          </div>
+        )}
+      </div>
+
+      {/* Booking Modal */}
+      {bookingDoctor && (
+        <BookAppointmentModal 
+          doctor={bookingDoctor}
+          hospital={bookingDoctor.doctor_hospitals?.find((dh: any) => dh.is_primary)?.hospitals || bookingDoctor.doctor_hospitals?.[0]?.hospitals}
+          onClose={() => setBookingDoctor(null)}
+          onSuccess={() => {
+            setBookingSuccess(bookingDoctor.id);
+            setBookingDoctor(null);
+            setTimeout(() => setBookingSuccess(null), 5000);
+          }}
+        />
       )}
     </div>
   );

@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Users, UserCircle, FolderHeart, Pill,
   CalendarDays, FileText, Bot, ShieldAlert, Baby, ChevronLeft,
   ChevronRight, Heart, Settings, LogOut, X, Syringe, TrendingUp,
-  Stethoscope, ClipboardList, Activity
+  Stethoscope, ClipboardList, Activity, Search
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUIStore } from '@/lib/store';
@@ -19,7 +19,8 @@ const navItems = [
   { href: '/vault', label: 'Health Vault', icon: FolderHeart, category: 'RECORDS' },
   { href: '/medications', label: 'Medications', icon: Pill, category: 'RECORDS' },
   { href: '/appointments', label: 'Appointments', icon: CalendarDays, category: 'RECORDS' },
-  { href: '/doctors', label: 'Doctors', icon: Stethoscope, category: 'CARE' },
+  { href: '/find-doctors', label: 'Find Doctors', icon: Search, category: 'CARE' },
+  { href: '/doctors', label: 'My Doctors', icon: Stethoscope, category: 'CARE' },
   { href: '/visits', label: 'Visits', icon: ClipboardList, category: 'CARE' },
   { href: '/prescriptions', label: 'Prescriptions', icon: FileText, category: 'CARE' },
   { href: '/fitness', label: 'Fitness', icon: Activity, category: 'WELLNESS' },
@@ -66,7 +67,7 @@ export function Sidebar() {
       {/* Sidebar */}
       <aside
         className={cn(
-          'fixed top-0 left-0 z-50 h-full flex flex-col bg-sidebar border-r border-sidebar-border transition-all duration-300 ease-in-out',
+          'fixed top-0 left-0 z-50 h-full flex flex-col bg-sidebar/80 backdrop-blur-xl border-r border-sidebar-border/50 shadow-glass transition-all duration-300 ease-in-out',
           sidebarCollapsed ? 'w-[72px]' : 'w-[264px]',
           mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full',
           'lg:translate-x-0'

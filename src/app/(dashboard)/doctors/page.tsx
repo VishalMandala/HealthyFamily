@@ -70,40 +70,31 @@ function AddDoctorForm({
   onSave,
 }: {
   onClose: () => void;
-  onSave: (doctor: any) => void;
+  onSave: (doctorId: string) => void;
 }) {
-  const [form, setForm] = useState({
-    name: '',
-    specialization: 'general' as DoctorSpecialization,
-    qualification: '',
-    phone: '',
-    email: '',
-    addressLine1: '',
-    city: '',
-    state: '',
-    postalCode: '',
-  });
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const { doctors: linkedDoctors } = useDoctorStore();
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.name.trim()) return;
-    onSave({
-      name: form.name.trim(),
-      specialization: form.specialization,
-      qualification: form.qualification.trim() || undefined,
-      phone: form.phone.trim() || undefined,
-      email: form.email.trim() || undefined,
-      address: {
-        line1: form.addressLine1.trim() || undefined,
-        city: form.city.trim() || undefined,
-        state: form.state.trim() || undefined,
-        postalCode: form.postalCode.trim() || undefined,
-        country: 'India',
-      },
-      workingHours: {},
-      consultationFees: {},
-      rating: 0,
-    });
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const { searchPlatformDoctors } = await import('@/app/actions/platformDoctors');
+        const data = await searchPlatformDoctors(query);
+        setResults(data);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const handleLink = async (doctorId: string) => {
+    onSave(doctorId);
   };
 
   return (
@@ -118,14 +109,14 @@ function AddDoctorForm({
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.95, opacity: 0 }}
-        className="bg-card rounded-3xl shadow-2xl border border-border/50 w-full max-w-lg max-h-[85vh] overflow-y-auto"
+        className="bg-card rounded-3xl shadow-2xl border border-border/50 w-full max-w-lg max-h-[85vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between p-6 border-b border-border/50">
+        <div className="flex items-center justify-between p-6 border-b border-border/50 shrink-0">
           <div>
             <h2 className="text-lg font-bold text-foreground">Add Doctor</h2>
             <p className="text-sm text-muted-foreground mt-0.5">
-              Add your doctor&apos;s details
+              Search and link a registered doctor to your family
             </p>
           </div>
           <button
@@ -136,115 +127,68 @@ function AddDoctorForm({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">
-              Doctor Name <span className="text-red-500">*</span>
-            </label>
+        <div className="p-6 shrink-0 border-b border-border/50 bg-muted/20">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="Dr. Rajesh Kumar"
-              required
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by doctor name or specialization..."
+              className="pl-9 bg-background"
+              autoFocus
             />
           </div>
+        </div>
 
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Specialization</label>
-            <select
-              value={form.specialization}
-              onChange={(e) =>
-                setForm({ ...form, specialization: e.target.value as DoctorSpecialization })
-              }
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-            >
-              {SPECIALIZATIONS.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Qualification</label>
-            <Input
-              value={form.qualification}
-              onChange={(e) => setForm({ ...form, qualification: e.target.value })}
-              placeholder="MBBS, MD"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Phone</label>
-              <Input
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                placeholder="+91 98765 43210"
-              />
+        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          {loading ? (
+            <div className="text-center py-8 text-muted-foreground text-sm">Searching directory...</div>
+          ) : results.length > 0 ? (
+            results.map(doc => {
+              const isLinked = linkedDoctors.some(d => d.id === doc.id);
+              const catColor = getSpecColor(doc.specialization as any);
+              
+              return (
+                <div key={doc.id} className="flex items-center gap-4 p-4 rounded-2xl border border-border/50 hover:bg-muted/30 transition-colors">
+                  <div className="w-12 h-12 rounded-full bg-muted overflow-hidden flex-shrink-0 flex items-center justify-center border border-border/50">
+                    {doc.avatar_url ? (
+                      <img src={doc.avatar_url} alt={doc.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <Stethoscope className="w-6 h-6 text-muted-foreground" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h4 className="text-sm font-semibold text-foreground truncate">{doc.name}</h4>
+                    <p className="text-xs text-muted-foreground truncate">{doc.qualification || doc.specialization}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Badge variant="secondary" className="text-[10px]" style={{ color: catColor, backgroundColor: `${catColor}15` }}>
+                        {doc.specialization}
+                      </Badge>
+                      {(doc.city || doc.state) && (
+                        <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
+                          <MapPin className="w-3 h-3" /> {doc.city}{doc.city && doc.state ? ', ' : ''}{doc.state}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {isLinked ? (
+                    <Button disabled variant="outline" size="sm" className="shrink-0 h-8 text-xs">Linked</Button>
+                  ) : (
+                    <Button onClick={() => handleLink(doc.id)} size="sm" className="shrink-0 h-8 text-xs gap-1.5">
+                      <Plus className="w-3.5 h-3.5" /> Link
+                    </Button>
+                  )}
+                </div>
+              );
+            })
+          ) : (
+            <div className="text-center py-12 px-4">
+              <Building2 className="w-10 h-10 text-muted-foreground/50 mx-auto mb-3" />
+              <p className="text-sm font-medium text-foreground">No registered doctors found</p>
+              <p className="text-xs text-muted-foreground mt-1">Try adjusting your search terms to find platform doctors.</p>
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Email</label>
-              <Input
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                placeholder="doctor@email.com"
-              />
-            </div>
-          </div>
-
-          <Separator />
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground flex items-center gap-1.5">
-              <MapPin className="w-4 h-4 text-muted-foreground" />
-              Address
-            </label>
-            <Input
-              value={form.addressLine1}
-              onChange={(e) => setForm({ ...form, addressLine1: e.target.value })}
-              placeholder="Street address, clinic name"
-            />
-          </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">City</label>
-              <Input
-                value={form.city}
-                onChange={(e) => setForm({ ...form, city: e.target.value })}
-                placeholder="Hyderabad"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">State</label>
-              <Input
-                value={form.state}
-                onChange={(e) => setForm({ ...form, state: e.target.value })}
-                placeholder="Telangana"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">PIN</label>
-              <Input
-                value={form.postalCode}
-                onChange={(e) => setForm({ ...form, postalCode: e.target.value })}
-                placeholder="500001"
-              />
-            </div>
-          </div>
-
-          <div className="flex gap-3 pt-4">
-            <Button type="button" variant="outline" onClick={onClose} className="flex-1">
-              Cancel
-            </Button>
-            <Button type="submit" className="flex-1">
-              <Plus className="w-4 h-4 mr-1.5" />
-              Add Doctor
-            </Button>
-          </div>
-        </form>
+          )}
+        </div>
       </motion.div>
     </motion.div>
   );
@@ -357,7 +301,7 @@ function DoctorCard({
 // ── Main Page ───────────────────────────────────────────────
 
 export default function DoctorsPage() {
-  const { doctors, addDoctor } = useDoctorStore();
+  const { doctors, linkDoctorToFamily } = useDoctorStore();
   const { visits } = useVisitStore();
   const { family } = useFamilyStore();
   const [searchQuery, setSearchQuery] = useState('');
@@ -423,12 +367,9 @@ export default function DoctorsPage() {
   // Doctors with geo-coordinates for map
   const mappableDoctors = filtered.filter((d) => d.latitude && d.longitude);
 
-  const handleAddDoctor = async (doctorData: any) => {
+  const handleAddDoctor = async (doctorId: string) => {
     if (!family) return;
-    await addDoctor({
-      ...doctorData,
-      familyId: family.id,
-    });
+    await linkDoctorToFamily(doctorId);
     setShowAddModal(false);
   };
 

@@ -106,19 +106,23 @@ export const useFamilyStore = create<FamilyState>()((set, get) => ({
     if (get().initialized) return;
     const supabase = createClient();
     const { data: userData } = await supabase.auth.getUser();
-    if (!userData.user) return;
+    const user = userData.user;
+    if (!user) return;
     
     // Get the first active family the user belongs to
     const { data: memberData } = await supabase
       .from('family_members')
       .select('family_id')
-      .eq('user_id', userData.user.id)
+      .eq('user_id', user.id)
       .eq('status', 'active')
       .limit(1)
       .single();
+    
+    const userFamilyId = memberData?.family_id;
       
-    if (memberData?.family_id) {
-      const { data: familyData } = await supabase
+    if (userFamilyId) {
+      // Load existing family
+      const { data: familyData, error: fError } = await supabase
         .from('families')
         .select(`
           *,
@@ -127,10 +131,10 @@ export const useFamilyStore = create<FamilyState>()((set, get) => ({
             users (*)
           )
         `)
-        .eq('id', memberData.family_id)
+        .eq('id', userFamilyId)
         .single();
         
-      if (familyData) {
+      if (!fError && familyData) {
         const familyObj: Family = {
           id: familyData.id,
           name: familyData.name,
@@ -157,7 +161,45 @@ export const useFamilyStore = create<FamilyState>()((set, get) => ({
         return;
       }
     }
-    set({ initialized: true }); // No family yet
+
+    // Auto-create family if one doesn't exist
+    await get().createFamily('My Family', 'Automatically created family group');
+    
+    const { data: newMemberData } = await supabase
+      .from('family_members')
+      .select('family_id')
+      .eq('user_id', user.id)
+      .limit(1)
+      .single();
+
+    if (newMemberData?.family_id) {
+      const { data: familyData } = await supabase.from('families').select('*').eq('id', newMemberData.family_id).single();
+      if (familyData) {
+        set({
+          family: {
+            id: familyData.id,
+            name: familyData.name,
+            description: familyData.description,
+            inviteCode: familyData.invite_code,
+            createdAt: familyData.created_at,
+            updatedAt: familyData.created_at
+          },
+          members: [{
+            id: 'temp',
+            familyId: familyData.id,
+            userId: user.id,
+            role: 'owner',
+            status: 'active',
+            user: { email: user.email || '', name: user.user_metadata?.full_name || '', avatarUrl: '' },
+            joinedAt: new Date().toISOString()
+          }],
+          initialized: true
+        });
+        return;
+      }
+    }
+
+    set({ initialized: true });
   },
   createFamily: async (name, description) => {
     const supabase = createClient();
@@ -577,7 +619,7 @@ interface AppointmentState {
   appointments: Appointment[];
   initialized: boolean;
   initialize: () => Promise<void>;
-  addAppointment: (apt: Appointment) => Promise<void>;
+  addAppointment: (apt: Appointment, syncToGoogle?: boolean) => Promise<void>;
   updateAppointment: (id: string, updates: Partial<Appointment>) => Promise<void>;
   deleteAppointment: (id: string) => Promise<void>;
   getUpcomingAppointments: () => Appointment[];
@@ -616,24 +658,54 @@ export const useAppointmentStore = create<AppointmentState>()((set, get) => ({
       set({ appointments: mapped, initialized: true });
     }
   },
-  addAppointment: async (apt) => {
-    set((s) => ({ appointments: [...s.appointments, apt] }));
+  addAppointment: async (apt, syncToGoogle = false) => {
+    let finalApt = { ...apt };
+    
+    // Auto-sync to Google Calendar if requested
+    if (syncToGoogle) {
+      try {
+        const res = await fetch('/api/calendar/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: apt.title,
+            description: apt.notes,
+            location: apt.hospital || apt.location,
+            startTime: apt.dateTime,
+            endTime: apt.endTime || apt.dateTime, // fallback if no end time
+          }),
+        });
+        
+        if (res.ok) {
+          const data = await res.json();
+          if (data.googleCalendarEventId) {
+            finalApt.googleCalendarEventId = data.googleCalendarEventId;
+          }
+        } else {
+          console.warn('Google Calendar sync failed:', await res.text());
+        }
+      } catch (err) {
+        console.error('Network error during Google Calendar sync:', err);
+      }
+    }
+
+    set((s) => ({ appointments: [...s.appointments, finalApt] }));
     const supabase = createClient();
     await supabase.from('appointments').insert({
-      id: apt.id,
-      profile_id: apt.profileId,
-      title: apt.title,
-      doctor_name: apt.doctorName,
-      doctor_id: apt.doctorId,
-      hospital: apt.hospital,
-      location: apt.location,
-      type: apt.type,
-      status: apt.status,
-      date_time: apt.dateTime,
-      end_time: apt.endTime,
-      notes: apt.notes,
-      reminders: apt.reminders,
-      google_calendar_event_id: apt.googleCalendarEventId
+      id: finalApt.id,
+      profile_id: finalApt.profileId,
+      title: finalApt.title,
+      doctor_name: finalApt.doctorName,
+      doctor_id: finalApt.doctorId,
+      hospital: finalApt.hospital,
+      location: finalApt.location,
+      type: finalApt.type,
+      status: finalApt.status,
+      date_time: finalApt.dateTime,
+      end_time: finalApt.endTime,
+      notes: finalApt.notes,
+      reminders: finalApt.reminders,
+      google_calendar_event_id: finalApt.googleCalendarEventId
     });
   },
   updateAppointment: async (id, updates) => {

@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { AnimatedFamilyHero } from '@/components/home/AnimatedFamilyHero';
 
 const features = [
   {
@@ -110,42 +111,34 @@ export default function LandingPage() {
         </div>
       </nav>
 
-      {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-20 lg:pt-24 lg:pb-28">
-          <div className="max-w-3xl mx-auto text-center">
-            <Badge variant="secondary" className="mb-6 px-4 py-1.5 text-sm font-medium">
-              ✨ Family Healthcare, Reimagined
-            </Badge>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-foreground leading-tight tracking-tight">
-              One family.{' '}
-              <span className="text-gradient-primary">One health.</span>{' '}
-              One place.
-            </h1>
-            <p className="mt-6 text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-              The healthcare operating system for Indian families. Manage medicines, appointments,
-              reports, and health records for your parents, spouse, children — everyone.
-            </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-10">
-              <Link href="/login">
-                <Button size="lg" className="gap-2 px-8 h-12 text-base rounded-xl shadow-lg hover:shadow-xl transition-shadow">
-                  Get Started — It&apos;s Free
-                  <ArrowRight className="w-5 h-5" />
+      {/* Hero Section */}
+      <main className="relative overflow-hidden pt-12 pb-20 sm:pt-20 lg:pb-32 bg-gradient-hero">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[500px] opacity-30 pointer-events-none">
+          <div className="absolute inset-0 bg-gradient-to-r from-primary/20 to-teal-400/20 blur-[100px] rounded-full" />
+        </div>
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          
+          <AnimatedFamilyHero />
+
+          <div className="text-center mt-12 sm:mt-16">
+            <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center items-center">
+              <Link href="/dashboard">
+                <Button size="lg" className="h-14 px-8 text-base font-semibold rounded-full shadow-glow-blue hover:-translate-y-1 transition-transform">
+                  Enter Dashboard <ArrowRight className="ml-2 w-5 h-5" />
                 </Button>
               </Link>
-              <Button variant="outline" size="lg" className="gap-2 px-8 h-12 text-base rounded-xl">
+              <Button size="lg" variant="outline" className="h-14 px-8 text-base font-semibold rounded-full bg-glass-bg backdrop-blur-md hover:-translate-y-1 transition-transform">
                 See How It Works
               </Button>
             </div>
-            <div className="flex items-center justify-center gap-6 mt-8 text-sm text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <Shield className="w-4 h-4 text-primary" />
-                Healthcare-grade security
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-[#22C55E]" />
-                100% Private
-              </span>
+            <div className="mt-10 flex items-center justify-center gap-6 text-sm font-medium text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-green-500" /> Free for Families
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-green-500" /> Secure Vault
+              </div>
             </div>
           </div>
 
@@ -169,8 +162,7 @@ export default function LandingPage() {
         {/* Gradient orbs */}
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-[#14B8A6]/5 rounded-full blur-3xl pointer-events-none" />
-      </section>
-
+      </main>
       {/* Problem → Solution */}
       <section className="py-20 bg-muted/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -234,44 +226,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Family Graph Visualization */}
-      <section className="py-20 bg-muted/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl mx-auto text-center">
-            <Badge variant="secondary" className="mb-4 px-3 py-1">
-              🔮 The Vision
-            </Badge>
-            <h2 className="text-3xl font-bold text-foreground">
-              The Family Health Graph
-            </h2>
-            <p className="mt-4 text-muted-foreground">
-              One dashboard. One timeline. One place for your entire family&apos;s health.
-            </p>
 
-            {/* Family tree visualization */}
-            <div className="mt-10 p-6 lg:p-8 rounded-2xl bg-card border border-border">
-              <div className="font-mono text-left text-sm space-y-1 text-muted-foreground">
-                <p className="text-foreground font-semibold">🏠 Sharma Family</p>
-                <p>&nbsp;&nbsp;│</p>
-                <p>&nbsp;&nbsp;├── 👨 <span className="text-foreground">Father</span></p>
-                <p>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span className="text-[#EF4444]">Diabetes</span> · <span className="text-[#F59E0B]">BP</span></p>
-                <p>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── 💊 5 Active Medicines</p>
-                <p>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── 📊 Adherence: <span className="text-[#22C55E]">92%</span></p>
-                <p>&nbsp;&nbsp;│</p>
-                <p>&nbsp;&nbsp;├── 👩 <span className="text-foreground">Mother</span></p>
-                <p>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span className="text-[#8B5CF6]">Thyroid</span></p>
-                <p>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── 📋 Last test: 15 days ago</p>
-                <p>&nbsp;&nbsp;│</p>
-                <p>&nbsp;&nbsp;├── 🤰 <span className="text-foreground">Wife</span></p>
-                <p>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span className="text-[#EC4899]">Week 20</span> — Anomaly scan due</p>
-                <p>&nbsp;&nbsp;│</p>
-                <p>&nbsp;&nbsp;└── 👶 <span className="text-foreground">Child</span></p>
-                <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── 💉 Next vaccination in 14 days</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
 
       {/* CTA */}
       <section className="py-20">
@@ -293,15 +248,25 @@ export default function LandingPage() {
       {/* Footer */}
       <footer className="border-t border-border py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <Heart className="w-4 h-4 text-primary" />
-              <span className="text-sm font-semibold text-foreground">HealthyFamily</span>
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-8">
+                <div className="flex items-center gap-2">
+                  <Heart className="w-4 h-4 text-primary" />
+                  <span className="text-sm font-semibold text-foreground">HealthyFamily</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Made with ❤️ for families. Not a medical device. Always consult your doctor.
+                </p>
+              </div>
+              <div className="flex items-center gap-6">
+                <Link href="/terms" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
+                  Terms & Conditions
+                </Link>
+                <Link href="#" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
+                  Privacy Policy
+                </Link>
+              </div>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Made with ❤️ for families. Not a medical device. Always consult your doctor.
-            </p>
-          </div>
         </div>
       </footer>
     </div>

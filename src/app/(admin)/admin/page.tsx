@@ -1,0 +1,140 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { getPendingDoctors, verifyDoctor } from '@/app/actions/admin';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { CheckCircle2, XCircle, Stethoscope, Loader2, MapPin, Phone, Mail, FileText } from 'lucide-react';
+import { toast } from 'sonner';
+
+export default function AdminDashboardPage() {
+  const [pendingDoctors, setPendingDoctors] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [processingId, setProcessingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadDoctors();
+  }, []);
+
+  const loadDoctors = async () => {
+    try {
+      const data = await getPendingDoctors();
+      setPendingDoctors(data || []);
+    } catch (error) {
+      toast.error('Failed to load pending doctors');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerification = async (doctorId: string, status: 'verified' | 'rejected') => {
+    setProcessingId(doctorId);
+    try {
+      await verifyDoctor(doctorId, status);
+      toast.success(`Doctor successfully ${status}`);
+      // Remove from list
+      setPendingDoctors(prev => prev.filter(d => d.id !== doctorId));
+    } catch (error) {
+      toast.error(`Failed to ${status} doctor`);
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-500">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">Provider Queue</h1>
+        <p className="text-muted-foreground mt-1">Review and approve new doctor registrations to grant them platform access.</p>
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center items-center h-64">
+          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+        </div>
+      ) : pendingDoctors.length > 0 ? (
+        <div className="grid gap-6">
+          {pendingDoctors.map((doc) => (
+            <Card key={doc.id} className="overflow-hidden border-amber-200/50 dark:border-amber-900/50 bg-amber-50/10 dark:bg-amber-950/10">
+              <div className="flex flex-col md:flex-row">
+                {/* Left: Info */}
+                <div className="p-6 flex-1 space-y-4">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-xl font-bold">{doc.name}</h3>
+                        <Badge variant="outline" className="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200">
+                          Pending Review
+                        </Badge>
+                      </div>
+                      <p className="text-primary font-medium mt-1">{doc.qualification} • {doc.specialization}</p>
+                    </div>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-4 text-sm mt-4">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <FileText className="w-4 h-4" />
+                        <span className="font-medium text-foreground">License:</span> {doc.medical_license_number}
+                      </div>
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <MapPin className="w-4 h-4" />
+                        <span className="font-medium text-foreground">Location:</span> {doc.city}, {doc.state}
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Mail className="w-4 h-4" />
+                        <span className="font-medium text-foreground">Email:</span> {doc.email}
+                      </div>
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Phone className="w-4 h-4" />
+                        <span className="font-medium text-foreground">Phone:</span> {doc.phone}
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="text-xs text-muted-foreground pt-2">
+                    Applied on: {new Date(doc.created_at).toLocaleString()}
+                  </div>
+                </div>
+
+                {/* Right: Actions */}
+                <div className="bg-muted/30 p-6 md:w-64 flex flex-col justify-center gap-3 border-t md:border-t-0 md:border-l border-border/50">
+                  <Button 
+                    className="w-full bg-[#22C55E] hover:bg-[#16a34a] text-white shadow-sm"
+                    disabled={processingId === doc.id}
+                    onClick={() => handleVerification(doc.id, 'verified')}
+                  >
+                    {processingId === doc.id ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
+                    Approve
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    className="w-full border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
+                    disabled={processingId === doc.id}
+                    onClick={() => handleVerification(doc.id, 'rejected')}
+                  >
+                    {processingId === doc.id ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <XCircle className="w-4 h-4 mr-2" />}
+                    Reject
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <Card className="border-dashed">
+          <CardContent className="py-16 text-center">
+            <Stethoscope className="w-12 h-12 text-muted-foreground/50 mx-auto mb-4" />
+            <h3 className="text-xl font-medium text-foreground">Queue Empty</h3>
+            <p className="text-muted-foreground mt-2">
+              There are no pending doctor registrations at this time.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
