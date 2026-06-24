@@ -175,7 +175,8 @@ export default function FamilySettings() {
             </h4>
             <div className="space-y-3">
               {members.filter(m => m.status === 'pending').map(member => {
-                const initials = member.user.name.split(' ').map(n => n[0]).join('').toUpperCase();
+                const fullName = (member.user as any).first_name ? `${(member.user as any).first_name} ${(member.user as any).last_name}` : 'Unknown User';
+                const initials = fullName.split(' ').map(n => n[0]).join('').toUpperCase();
                 return (
                   <Card key={member.id} className="border border-amber-200 bg-amber-50/30">
                     <CardContent className="p-4">
@@ -184,7 +185,7 @@ export default function FamilySettings() {
                           <AvatarFallback className="bg-amber-100 text-amber-700">{initials}</AvatarFallback>
                         </Avatar>
                         <div className="flex-1 min-w-0">
-                          <h4 className="text-sm font-semibold text-foreground">{member.user.name}</h4>
+                          <h4 className="text-sm font-semibold text-foreground">{fullName}</h4>
                           <p className="text-xs text-muted-foreground">{member.user.email}</p>
                         </div>
                         <div className="flex gap-2">
@@ -226,7 +227,8 @@ export default function FamilySettings() {
             const RoleIcon = roleIcons[member.role] || Users;
             const color = roleColors[member.role] || '#64748B';
             const roleInfo = FAMILY_ROLES.find(r => r.value === member.role);
-            const initials = member.user.name.split(' ').map(n => n[0]).join('').toUpperCase();
+            const fullName = (member.user as any).first_name ? `${(member.user as any).first_name} ${(member.user as any).last_name}` : 'Unknown User';
+            const initials = fullName.split(' ').map(n => n[0]).join('').toUpperCase();
             
             // Check if current user is admin/owner to allow promoting others
             const currentUserRole = members.find(m => m.user.id === user?.id)?.role;
@@ -243,7 +245,7 @@ export default function FamilySettings() {
                       </AvatarFallback>
                     </Avatar>
                     <div className="flex-1 min-w-0">
-                      <h4 className="text-sm font-semibold text-foreground">{member.user.name} {member.user.id === user?.id && "(You)"}</h4>
+                      <h4 className="text-sm font-semibold text-foreground">{fullName} {member.user.id === user?.id && "(You)"}</h4>
                       <p className="text-xs text-muted-foreground">{member.user.email}</p>
                     </div>
                     <div className="flex flex-col items-end gap-2">
@@ -261,7 +263,7 @@ export default function FamilySettings() {
                           className="h-6 text-xs px-2 text-primary"
                           onClick={() => {
                             // In a real app, this would open a password re-entry modal
-                            const confirmed = window.confirm(`Are you sure you want to promote ${member.user.name} to Caregiver? They will have wide access to health records.`);
+                            const confirmed = window.confirm(`Are you sure you want to promote ${fullName} to Caregiver? They will have wide access to health records.`);
                             if (confirmed) {
                               const supabase = createClient();
                               supabase.from('family_members').update({ role: 'caregiver' }).eq('id', member.id).then(() => {

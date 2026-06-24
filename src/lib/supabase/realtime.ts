@@ -18,8 +18,9 @@ let channel: RealtimeChannel | null = null;
 export function subscribeToRealtime(): () => void {
   const supabase = createClient();
 
+  const channelName = `healthyfamily-realtime-${Date.now()}`;
   channel = supabase
-    .channel('healthyfamily-realtime')
+    .channel(channelName)
     // ── Doctors ───────────────────────────────────────────
     .on(
       'postgres_changes',

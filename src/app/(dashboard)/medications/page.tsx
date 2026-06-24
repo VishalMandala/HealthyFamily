@@ -18,6 +18,7 @@ import { useMedicationStore, useProfileStore, useActivityStore } from '@/lib/sto
 import { cn } from '@/lib/utils';
 import type { TimeOfDay, Medication, MedicationLog } from '@/lib/types';
 import Image from 'next/image';
+import { formatProfileName } from '@/lib/utils';
 
 const timeIcons: Record<TimeOfDay, { icon: React.ElementType; label: string; color: string }> = {
   morning: { icon: Sunrise, label: 'Morning', color: '#F59E0B' },
@@ -123,7 +124,8 @@ export default function MedicationsPage() {
       const streak = getStreakForProfile(med.profileId);
       
       // Dispatch Activity
-      const profileName = profiles.find(p => p.id === med.profileId)?.name || 'Family member';
+      const p = profiles.find(p => p.id === med.profileId);
+      const profileName = p ? formatProfileName(p) : 'Family member';
       useActivityStore.getState().addActivity({
         id: crypto.randomUUID(),
         familyId: '', // Added by backend or ignored
@@ -278,7 +280,7 @@ export default function MedicationsPage() {
                 : 'bg-muted text-muted-foreground hover:bg-muted/80'
             )}
           >
-            {p.name.split(' ')[0]}
+            {formatProfileName(p).split(' ')[0]}
           </button>
         ))}
       </div>
@@ -329,7 +331,7 @@ export default function MedicationsPage() {
                             : "bg-muted text-muted-foreground hover:bg-muted/80"
                         )}
                       >
-                        {p.name}
+                        {formatProfileName(p)}
                       </button>
                     ))}
                   </div>
@@ -415,7 +417,7 @@ export default function MedicationsPage() {
         if (profileMeds.length === 0) return null;
         const adherence = getAdherenceForProfile(profile.id);
         const streak = getStreakForProfile(profile.id);
-        const initials = profile.name.split(' ').map(n => n[0]).join('');
+        const initials = formatProfileName(profile).split(' ').map(n => n[0]).join('');
 
         return (
           <div key={profile.id} className="space-y-3">
@@ -430,7 +432,7 @@ export default function MedicationsPage() {
               </Avatar>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-semibold text-foreground">{profile.name}</h3>
+                  <h3 className="text-sm font-semibold text-foreground">{formatProfileName(profile)}</h3>
                   {streak > 0 && (
                     <Badge variant="secondary" className="px-1.5 py-0 bg-orange-100 text-orange-700 dark:bg-orange-950/30 dark:text-orange-400 border-orange-200 dark:border-orange-900 rounded-sm">
                       <Flame className="w-3 h-3 mr-1" />

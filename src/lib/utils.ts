@@ -1,8 +1,13 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
-
+import { PatientProfile } from "./types"
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
+}
+
+export function formatProfileName(profile: PatientProfile): string {
+  if (!profile) return '';
+  return [profile.firstName, profile.middleName, profile.lastName].filter(Boolean).join(' ');
 }
 
 export function generateGoogleCalendarUrl(event: {

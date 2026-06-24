@@ -1,14 +1,103 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { motion, Variants } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Users, Calendar, Clock, Activity, ArrowRight, Video } from 'lucide-react';
-import Link from 'next/link';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { 
+  Users, Calendar, Clock, Activity, ArrowRight, Video, 
+  CalendarDays, FileText, Settings, Stethoscope, ClipboardList 
+} from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { Loader2 } from 'lucide-react';
+import { getDoctorDashboardStats } from '@/app/actions/doctorDashboard';
+
+// ── Animation Variants ──────────────────────────────────────
+
+const containerVariants: Variants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { staggerChildren: 0.08 }
+  }
+};
+
+const itemVariants: Variants = {
+  hidden: { opacity: 0, y: 20 },
+  show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 24 } }
+};
+
+// ── Shared Components ───────────────────────────────────────
+
+function StatCard({
+  title, value, subtitle, icon: Icon, color, href,
+}: {
+  title: string;
+  value: string | number;
+  subtitle: string;
+  icon: React.ElementType;
+  color: string;
+  href: string;
+}) {
+  return (
+    <motion.div variants={itemVariants}>
+      <Link href={href}>
+        <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} transition={{ duration: 0.15 }}>
+          <Card className="border bg-card hover:border-border transition-colors duration-200 group cursor-pointer h-full">
+            <CardContent className="p-5">
+              <div className="flex items-start justify-between">
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{title}</p>
+                  <p className="text-3xl font-bold tracking-tight text-foreground">{value}</p>
+                  <p className="text-xs text-muted-foreground">{subtitle}</p>
+                </div>
+                <div
+                  className="p-2.5 rounded-xl transition-colors"
+                  style={{ backgroundColor: `${color}10` }}
+                >
+                  <Icon className="w-5 h-5" style={{ color }} />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      </Link>
+    </motion.div>
+  );
+}
+
+function QuickAction({
+  label, icon: Icon, href, color, delay
+}: {
+  label: string;
+  icon: React.ElementType;
+  href: string;
+  color: string;
+  delay: number;
+}) {
+  return (
+    <motion.div variants={itemVariants}>
+      <Link
+        href={href}
+        className="flex flex-col items-center gap-2.5 p-3 rounded-xl hover:bg-muted transition-colors group cursor-pointer"
+      >
+        <div
+          className="p-3 rounded-xl transition-transform duration-150 group-hover:scale-105"
+          style={{ backgroundColor: `${color}10` }}
+        >
+          <Icon className="w-5 h-5" style={{ color }} />
+        </div>
+        <span className="text-[11px] font-semibold text-muted-foreground group-hover:text-foreground text-center leading-tight">
+          {label}
+        </span>
+      </Link>
+    </motion.div>
+  );
+}
 
 export default function DoctorOverviewPage() {
   const supabase = createClient();
@@ -18,231 +107,246 @@ export default function DoctorOverviewPage() {
   // Real data state
   const [todayVisits, setTodayVisits] = useState<any[]>([]);
   const [activePatientsCount, setActivePatientsCount] = useState(0);
+  const [hoursLogged, setHoursLogged] = useState(0);
+  const [pendingReports, setPendingReports] = useState(0);
 
   useEffect(() => {
+    let channel: any = null;
+
     async function loadDashboard() {
-      const { data: authData } = await supabase.auth.getUser();
-      if (!authData.user) return;
+      const res = await getDoctorDashboardStats();
+      if (!res.success || !res.doctor) {
+        setLoading(false);
+        return;
+      }
 
-      // 1. Get Doctor Profile
-      const { data: doctorData } = await supabase
-        .from('doctors')
-        .select('*')
-        .eq('auth_user_id', authData.user.id)
-        .single();
-        
-      if (!doctorData) return;
-      setProfile(doctorData);
-
-      // 2. Fetch Active Patients Count
-      // We can query patient_profiles because RLS now allows access to linked patients!
-      const { count: patientsCount } = await supabase
-        .from('patient_profiles')
-        .select('*', { count: 'exact', head: true });
-        
-      setActivePatientsCount(patientsCount || 0);
-
-      // 3. Fetch Today's Appointments
-      const startOfDay = new Date();
-      startOfDay.setHours(0, 0, 0, 0);
-      const endOfDay = new Date();
-      endOfDay.setHours(23, 59, 59, 999);
-
-      const { data: appointments } = await supabase
-        .from('appointments')
-        .select(`
-          *,
-          patient_profiles ( name )
-        `)
-        .eq('platform_doctor_id', doctorData.id)
-        .gte('date_time', startOfDay.toISOString())
-        .lte('date_time', endOfDay.toISOString())
-        .order('date_time', { ascending: true })
-        .limit(5);
-
-      setTodayVisits(appointments || []);
+      setProfile(res.doctor);
+      setActivePatientsCount(res.patientsCount || 0);
+      setTodayVisits(res.todayVisits || []);
+      setHoursLogged(res.hoursLogged || 0);
+      setPendingReports(res.pendingReports || 0);
       setLoading(false);
+
+      // Subscribe to Realtime Updates for Appointments
+      const channelName = `doctor-dashboard-${res.doctor.id}-${Date.now()}`;
+      channel = supabase
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'appointments', filter: `platform_doctor_id=eq.${res.doctor.id}` },
+          async () => {
+            // Re-fetch today's appointments
+            const refreshRes = await getDoctorDashboardStats();
+            if (refreshRes.success) {
+              setTodayVisits(refreshRes.todayVisits || []);
+            }
+          }
+        )
+        .subscribe();
     }
     
     loadDashboard();
+
+    return () => {
+      if (channel) {
+        supabase.removeChannel(channel);
+      }
+    };
   }, [supabase]);
 
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <Loader2 className="w-8 h-8 animate-spin text-[#2563EB]" />
       </div>
     );
   }
 
-  const greeting = `Welcome back, ${profile?.name || 'Doctor'}`;
   const consultationsTodayCount = todayVisits.length;
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      {/* Welcome Section */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">{greeting}</h1>
-          <p className="text-muted-foreground mt-1">Here is what's happening with your practice today.</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link href="/doctor-dashboard/appointments">
-            <Button className="gap-2">
-              <Calendar className="w-4 h-4" /> View Calendar
-            </Button>
-          </Link>
-        </div>
-      </div>
-
-      {/* Stats Grid */}
-      <div className="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="card-healthcare">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground mb-1">Today's Consultations</p>
-                <h3 className="text-2xl font-bold text-foreground">{consultationsTodayCount}</h3>
-              </div>
-              <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
-                <Calendar className="w-6 h-6 text-primary" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+    <motion.div 
+      variants={containerVariants}
+      initial="hidden"
+      animate="show"
+      className="space-y-8 pb-12"
+    >
+      {/* Welcome banner */}
+      <motion.div variants={itemVariants} className="relative overflow-hidden rounded-2xl border bg-[#2563EB]/5 p-8 lg:p-10">
+        <div className="absolute inset-0 bg-gradient-to-r from-background via-background/90 to-transparent z-10" />
         
-        <Card className="card-healthcare">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground mb-1">Active Patients</p>
-                <h3 className="text-2xl font-bold text-foreground">{activePatientsCount}</h3>
-              </div>
-              <div className="w-12 h-12 rounded-xl bg-[#8B5CF6]/10 flex items-center justify-center">
-                <Users className="w-6 h-6 text-[#8B5CF6]" />
-              </div>
+        <div className="relative z-20 max-w-lg">
+          <motion.div 
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.2, duration: 0.6 }}
+          >
+            <Badge variant="secondary" className="mb-4 bg-[#2563EB]/10 text-[#2563EB] border-[#2563EB]/20 backdrop-blur-md">
+              ✨ Provider Dashboard
+            </Badge>
+            <h2 className="text-2xl lg:text-4xl font-bold text-foreground tracking-tight">
+              Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'} 👋
+            </h2>
+            <p className="text-sm lg:text-lg text-muted-foreground mt-3 font-medium leading-relaxed">
+              Welcome back, <span className="text-foreground font-semibold">{profile?.name || 'Doctor'}</span>. Here is what's happening with your practice today.
+            </p>
+          </motion.div>
+        </div>
+      </motion.div>
+
+      {/* Stats */}
+      <motion.div variants={containerVariants} className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
+        <StatCard
+          title="Today's Visits"
+          value={consultationsTodayCount}
+          subtitle="Scheduled for today"
+          icon={CalendarDays}
+          color="#2563EB"
+          href="/doctor-dashboard/appointments"
+        />
+        <StatCard
+          title="Active Patients"
+          value={activePatientsCount}
+          subtitle="Total linked profiles"
+          icon={Users}
+          color="#14B8A6"
+          href="/doctor-dashboard/patients"
+        />
+        <StatCard
+          title="Pending Reports"
+          value={pendingReports}
+          subtitle="Requires your review"
+          icon={Activity}
+          color="#F59E0B"
+          href="/doctor-dashboard/reports"
+        />
+        <StatCard
+          title="Hours Logged"
+          value={`${hoursLogged}h`}
+          subtitle="This week"
+          icon={Clock}
+          color="#8B5CF6"
+          href="/doctor-dashboard/settings"
+        />
+      </motion.div>
+
+      {/* Quick Actions */}
+      <motion.div variants={itemVariants}>
+        <Card className="border bg-card">
+          <CardContent className="p-4">
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
+              <QuickAction label="Patient Directory" icon={Users} href="/doctor-dashboard/patients" color="#14B8A6" delay={0.1} />
+              <QuickAction label="View Schedule" icon={CalendarDays} href="/doctor-dashboard/appointments" color="#2563EB" delay={0.2} />
+              <QuickAction label="Review Labs" icon={FileText} href="/doctor-dashboard/reports" color="#F59E0B" delay={0.3} />
+              <QuickAction label="Update Hours" icon={Clock} href="/doctor-dashboard/settings" color="#8B5CF6" delay={0.4} />
+              <QuickAction label="Log Visit" icon={ClipboardList} href="/doctor-dashboard/appointments" color="#22C55E" delay={0.5} />
+              <QuickAction label="Settings" icon={Settings} href="/doctor-dashboard/settings" color="#64748B" delay={0.6} />
             </div>
           </CardContent>
         </Card>
+      </motion.div>
 
-        <Card className="card-healthcare">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground mb-1">Pending Reports</p>
-                <h3 className="text-2xl font-bold text-foreground">0</h3>
-              </div>
-              <div className="w-12 h-12 rounded-xl bg-[#F59E0B]/10 flex items-center justify-center">
-                <Activity className="w-6 h-6 text-[#F59E0B]" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="card-healthcare">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground mb-1">Hours Logged</p>
-                <h3 className="text-2xl font-bold text-foreground">0h</h3>
-              </div>
-              <div className="w-12 h-12 rounded-xl bg-[#10B981]/10 flex items-center justify-center">
-                <Clock className="w-6 h-6 text-[#10B981]" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Main Content Grid */}
-      <div className="grid gap-6 grid-cols-1 lg:grid-cols-3">
-        {/* Today's Appointments */}
-        <div className="lg:col-span-2 space-y-6">
-          <Card className="card-healthcare shadow-sm">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <div>
-                <CardTitle className="text-xl">Today's Appointments</CardTitle>
-                <p className="text-sm text-muted-foreground mt-1">You have {consultationsTodayCount} patients scheduled for today.</p>
-              </div>
-              <Link href="/doctor-dashboard/appointments">
-                <Button variant="ghost" size="sm" className="gap-1">
-                  View All <ArrowRight className="w-4 h-4" />
-                </Button>
-              </Link>
-            </CardHeader>
-            <CardContent>
+      {/* Main grid */}
+      <div className="grid lg:grid-cols-3 gap-8">
+        {/* Today's Schedule */}
+        <motion.div variants={itemVariants} className="lg:col-span-2 space-y-5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xl font-bold text-foreground flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-[#2563EB]" />
+              Today's Schedule
+            </h3>
+            <Link href="/doctor-dashboard/appointments" className="text-sm font-semibold text-[#2563EB] hover:underline flex items-center gap-1 bg-[#2563EB]/10 px-3 py-1.5 rounded-full transition-colors hover:bg-[#2563EB]/20">
+              View Calendar <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+          
+          <Card className="border bg-card overflow-hidden">
+            <CardContent className="p-0">
               {todayVisits.length > 0 ? (
-                <div className="space-y-4 mt-4">
+                <div className="divide-y divide-border">
                   {todayVisits.map((visit) => (
-                    <div key={visit.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl border border-border bg-card/50 gap-4">
+                    <motion.div 
+                      key={visit.id} 
+                      whileHover={{ backgroundColor: 'rgba(0,0,0,0.02)' }}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between p-5 transition-colors group"
+                    >
                       <div className="flex items-center gap-4">
-                        <Avatar className="w-12 h-12 border-2 border-background shadow-sm">
-                          <AvatarFallback className="bg-primary/10 text-primary font-semibold">
+                        <Avatar className="w-12 h-12 shadow-sm ring-1 ring-border">
+                          <AvatarFallback className="bg-[#2563EB]/10 text-[#2563EB] font-bold">
                             {visit.patient_profiles?.name?.substring(0, 2).toUpperCase() || 'PA'}
                           </AvatarFallback>
                         </Avatar>
                         <div>
-                          <h4 className="font-semibold text-foreground flex items-center gap-2">
+                          <h4 className="font-bold text-foreground flex items-center gap-2">
                             {visit.patient_profiles?.name || 'Unknown Patient'}
-                            {visit.status === 'urgent' && <Badge variant="destructive" className="h-5 text-[10px]">Urgent</Badge>}
+                            {visit.status === 'urgent' && <Badge variant="destructive" className="h-5 text-[10px] px-1.5 py-0.5">Urgent</Badge>}
                           </h4>
-                          <p className="text-sm text-muted-foreground mt-0.5">
-                            {visit.type.charAt(0).toUpperCase() + visit.type.slice(1)} Consultation
+                          <p className="text-sm font-medium text-muted-foreground flex items-center gap-2 mt-0.5">
+                            <span className="capitalize">{visit.type} Consultation</span>
                           </p>
                         </div>
                       </div>
                       
-                      <div className="flex items-center sm:justify-end gap-3 sm:w-[200px]">
+                      <div className="flex items-center gap-4 mt-4 sm:mt-0">
                         <div className="text-right hidden sm:block">
-                          <p className="text-sm font-medium text-foreground">
+                          <p className="text-sm font-bold text-foreground">
                             {new Date(visit.date_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </p>
                         </div>
-                        <Button size="sm" className="w-full sm:w-auto" variant={visit.type === 'online' ? 'default' : 'secondary'}>
+                        <Button 
+                          size="sm" 
+                          className="w-full sm:w-auto font-medium"
+                          style={{
+                            backgroundColor: visit.type === 'online' ? '#2563EB' : undefined,
+                            color: visit.type === 'online' ? 'white' : undefined,
+                          }}
+                          variant={visit.type === 'online' ? 'default' : 'secondary'}
+                        >
                           {visit.type === 'online' ? <Video className="w-4 h-4 mr-2" /> : null}
-                          Start
+                          {visit.type === 'online' ? 'Join Call' : 'Review Chart'}
                         </Button>
                       </div>
-                    </div>
+                    </motion.div>
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-12">
+                <div className="flex flex-col items-center justify-center py-16 text-center">
                   <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mx-auto mb-4">
                     <Calendar className="w-8 h-8 text-muted-foreground" />
                   </div>
-                  <h3 className="text-lg font-medium text-foreground">No appointments today</h3>
-                  <p className="text-muted-foreground mt-1">Enjoy your free time!</p>
+                  <h3 className="text-lg font-bold text-foreground">No appointments today</h3>
+                  <p className="text-muted-foreground mt-1 max-w-sm">Your schedule is clear. Use this time to review pending reports or update your availability.</p>
                 </div>
               )}
             </CardContent>
           </Card>
-        </div>
+        </motion.div>
 
-        {/* Quick Actions & Recent Activity */}
-        <div className="space-y-6">
-          <Card className="card-healthcare shadow-sm">
-            <CardHeader>
-              <CardTitle className="text-lg">Quick Actions</CardTitle>
+        {/* Right column: Recent Activity & Pending Tasks */}
+        <motion.div variants={itemVariants} className="space-y-8">
+          {/* Pending Tasks */}
+          <Card className="border bg-card flex flex-col h-full max-h-[400px]">
+            <CardHeader className="pb-3 border-b">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-[#F59E0B]" />
+                  Pending Review
+                </CardTitle>
+              </div>
             </CardHeader>
-            <CardContent className="space-y-2">
-              <Link href="/doctor-dashboard/patients">
-                <Button variant="outline" className="w-full justify-start gap-3 h-12">
-                  <Users className="w-4 h-4 text-primary" /> Search Patients
-                </Button>
-              </Link>
-              <Button variant="outline" className="w-full justify-start gap-3 h-12">
-                <Activity className="w-4 h-4 text-[#F59E0B]" /> View Pending Reports
-              </Button>
-              <Link href="/doctor-dashboard/settings">
-                <Button variant="outline" className="w-full justify-start gap-3 h-12">
-                  <Clock className="w-4 h-4 text-[#8B5CF6]" /> Update Working Hours
-                </Button>
-              </Link>
+            <CardContent className="p-3 overflow-y-auto custom-scrollbar">
+              <div className="flex flex-col items-center justify-center py-8 text-center">
+                <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-3">
+                  <FileText className="w-5 h-5 text-muted-foreground" />
+                </div>
+                <p className="text-sm font-medium text-muted-foreground">
+                  No pending lab results to review
+                </p>
+              </div>
             </CardContent>
           </Card>
-        </div>
+        </motion.div>
       </div>
-    </div>
+    </motion.div>
   );
 }

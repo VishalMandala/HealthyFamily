@@ -7,22 +7,27 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Users, UserPlus, Shield, ArrowRight } from 'lucide-react';
+import { Users, UserPlus, Shield, ArrowRight, Home } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
 export default function OnboardingPage() {
   const router = useRouter();
   const [inviteCode, setInviteCode] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [familyName, setFamilyName] = useState('');
+  const [isLoadingJoin, setIsLoadingJoin] = useState(false);
+  const [isLoadingCreate, setIsLoadingCreate] = useState(false);
+  const [isLoadingIndividual, setIsLoadingIndividual] = useState(false);
+  const [joinError, setJoinError] = useState('');
+  const [createError, setCreateError] = useState('');
+  const [individualError, setIndividualError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
   const handleJoinFamily = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inviteCode.trim()) return;
     
-    setIsLoading(true);
-    setError('');
+    setIsLoadingJoin(true);
+    setJoinError('');
     
     try {
       const supabase = createClient();
@@ -52,45 +57,64 @@ export default function OnboardingPage() {
       setInviteCode('');
       
     } catch (err: any) {
-      setError(err.message);
+      setJoinError(err.message);
     } finally {
-      setIsLoading(false);
+      setIsLoadingJoin(false);
+    }
+  };
+
+  const handleCreateFamily = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!familyName.trim()) return;
+    
+    setIsLoadingCreate(true);
+    setCreateError('');
+    
+    try {
+      const supabase = createClient();
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData.user) throw new Error("Not authenticated");
+
+      const res = await fetch('/api/family/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ familyName: familyName.trim(), userId: userData.user.id })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to create family');
+
+      // Use hard reload to bypass Zustand cache and hydrate the fresh family state
+      window.location.href = '/';
+    } catch (err: any) {
+      setCreateError(err.message);
+    } finally {
+      setIsLoadingCreate(false);
     }
   };
 
   const handleContinueAsIndividual = async () => {
-    setIsLoading(true);
+    setIsLoadingIndividual(true);
+    setIndividualError('');
     try {
       const supabase = createClient();
       const { data: userData } = await supabase.auth.getUser();
-      
       if (!userData.user) throw new Error("Not authenticated");
 
-      // Auto-provision Personal Space
-      const newInviteCode = Math.random().toString(36).substring(2, 8).toUpperCase();
-      const { data: newFamily, error: familyError } = await supabase.from('families').insert({
-        name: 'Personal Space',
-        description: 'Your private health workspace',
-        invite_code: newInviteCode
-      }).select().single();
-      
-      if (familyError || !newFamily) throw new Error("Failed to create Personal Space");
-      
-      await supabase.from('family_members').insert({
-        family_id: newFamily.id,
-        user_id: userData.user.id,
-        role: 'owner',
-        status: 'active'
+      const res = await fetch('/api/family/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ familyName: 'Personal Space', userId: userData.user.id })
       });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to create personal space');
 
-      // Reload stores
-      await useFamilyStore.getState().initialize();
-      await useProfileStore.getState().initialize();
-      
-      router.push('/');
+      // Use hard reload to bypass Zustand cache and hydrate the fresh family state
+      window.location.href = '/';
     } catch (err: any) {
-      setError("Failed to create personal space. Please try again.");
-      setIsLoading(false);
+      console.error('Individual Onboarding Error:', err);
+      setIndividualError("Failed to create personal space. Please try again.");
+    } finally {
+      setIsLoadingIndividual(false);
     }
   };
 
@@ -103,7 +127,40 @@ export default function OnboardingPage() {
         </p>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-8 w-full">
+      <div className="grid md:grid-cols-3 gap-8 w-full max-w-6xl px-4">
+        {/* Create Family Card */}
+        <Card className="border-2 border-border/50 shadow-sm relative overflow-hidden flex flex-col">
+          <div className="absolute top-0 right-0 p-6 opacity-5 pointer-events-none">
+            <Home className="w-32 h-32" />
+          </div>
+          <CardHeader>
+            <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center mb-4">
+              <Home className="w-6 h-6 text-primary" />
+            </div>
+            <CardTitle>Create a Family</CardTitle>
+            <CardDescription>
+              Start a new secure workspace for your family. You will be the Admin and can invite others.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex-1">
+            <form onSubmit={handleCreateFamily} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="familyName">Family Name</Label>
+                <Input 
+                  id="familyName" 
+                  placeholder="e.g. The Sharma Family" 
+                  value={familyName}
+                  onChange={(e) => setFamilyName(e.target.value)}
+                />
+              </div>
+              {createError && <p className="text-sm text-destructive font-medium">{createError}</p>}
+              <Button type="submit" className="w-full" disabled={isLoadingCreate || familyName.length < 2}>
+                {isLoadingCreate ? 'Creating...' : 'Create Family'}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
         {/* Join Family Card */}
         <Card className="border-2 border-border/50 shadow-sm relative overflow-hidden flex flex-col">
           <div className="absolute top-0 right-0 p-6 opacity-5 pointer-events-none">
@@ -131,10 +188,10 @@ export default function OnboardingPage() {
                   maxLength={6}
                 />
               </div>
-              {error && <p className="text-sm text-destructive font-medium">{error}</p>}
+              {joinError && <p className="text-sm text-destructive font-medium">{joinError}</p>}
               {successMsg && <p className="text-sm text-green-600 font-medium">{successMsg}</p>}
-              <Button type="submit" className="w-full" disabled={isLoading || inviteCode.length < 5}>
-                {isLoading ? 'Sending Request...' : 'Request to Join'}
+              <Button type="submit" className="w-full" disabled={isLoadingJoin || inviteCode.length < 5}>
+                {isLoadingJoin ? 'Sending Request...' : 'Request to Join'}
               </Button>
             </form>
           </CardContent>
@@ -169,9 +226,10 @@ export default function OnboardingPage() {
                 "Share to Family" toggles available later
               </li>
             </ul>
+            {individualError && <p className="text-sm text-destructive font-medium text-center mb-4">{individualError}</p>}
           </CardContent>
           <CardFooter>
-            <Button variant="secondary" className="w-full group" onClick={handleContinueAsIndividual} disabled={isLoading}>
+            <Button variant="secondary" className="w-full group" onClick={handleContinueAsIndividual} disabled={isLoadingIndividual}>
               Skip for now
               <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
             </Button>

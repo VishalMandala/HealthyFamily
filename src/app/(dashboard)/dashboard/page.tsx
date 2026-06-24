@@ -23,6 +23,7 @@ import {
 } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { format, formatDistanceToNow, isToday, isTomorrow, isThisWeek } from 'date-fns';
+import { formatProfileName } from '@/lib/utils';
 
 // ── Animation Variants ──────────────────────────────────────
 
@@ -527,7 +528,7 @@ export default function DashboardPage() {
               return (
                 <MemberHealthCard
                   key={profile.id}
-                  name={profile.name}
+                  name={formatProfileName(profile)}
                   conditions={profile.conditions.filter(c => c.status === 'active').map(c => c.name)}
                   adherence={adherence}
                   healthScore={getFamilyHealthScore(profile.id)}
@@ -566,7 +567,7 @@ export default function DashboardPage() {
                         key={apt.id}
                         title={apt.title}
                         doctorName={apt.doctorName}
-                        profileName={profile?.name || ''}
+                        profileName={profile ? formatProfileName(profile) : ''}
                         dateTime={apt.dateTime}
                         type={apt.type}
                         location={apt.hospital}

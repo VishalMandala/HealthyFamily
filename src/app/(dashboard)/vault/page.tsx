@@ -5,7 +5,8 @@ import Image from 'next/image';
 import {
   FolderHeart, Upload, Search, Grid3X3, List,
   FileText, File, Eye, Trash2, X, CheckCircle2,
-  CloudUpload, FileImage, FileScan, Shield, User
+  CloudUpload, FileImage, FileScan, Shield, User,
+  RefreshCw, Loader2
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -13,10 +14,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useProfileStore, useHealthIntelligenceStore } from '@/lib/store';
 import { DOCUMENT_CATEGORIES } from '@/lib/constants';
-import { cn } from '@/lib/utils';
+import { cn, formatProfileName } from '@/lib/utils';
 import { format } from 'date-fns';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
+import { parseDocumentWithAI } from '@/app/actions/ai-parsing';
 
 export default function VaultPage() {
   const { profiles } = useProfileStore();
@@ -34,6 +36,8 @@ export default function VaultPage() {
   const [uploadingFiles, setUploadingFiles] = useState<{ name: string; progress: number; status: 'uploading' | 'done' | 'error' }[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const supabase = createClient();
+  const [parsingDocId, setParsingDocId] = useState<string | null>(null);
+  const [isSyncingAbha, setIsSyncingAbha] = useState(false);
 
   useEffect(() => { 
     setMounted(true); 
@@ -62,8 +66,55 @@ export default function VaultPage() {
         fileUrl: d.file_url,
         date: d.date,
         tags: d.tags,
-        fileType: d.file_type
+        fileType: d.file_type,
+        isParsed: d.is_parsed
       })));
+    }
+  };
+
+  const handleParseDocument = async (docId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!currentProfileId) return;
+    
+    setParsingDocId(docId);
+    toast.info("AI is analyzing the document...");
+    
+    const result = await parseDocumentWithAI(docId, currentProfileId);
+    
+    setParsingDocId(null);
+    if (result.success) {
+      if (result.metricsCount === 0) {
+        toast.success("Document analyzed, but no measurable metrics found.");
+      } else {
+        toast.success(`Success! Extracted ${result.metricsCount} health metrics.`);
+      }
+      fetchDocuments(currentProfileId); // Refresh to update is_parsed status
+    } else {
+      toast.error(result.error || "Failed to analyze document");
+    }
+  };
+
+  const handleAbhaSync = async () => {
+    if (!currentProfileId) return;
+    setIsSyncingAbha(true);
+    toast.info("Syncing records from ABHA Network...");
+    
+    try {
+      const res = await fetch('/api/abha/sync-records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profileId: currentProfileId })
+      });
+      const data = await res.json();
+      
+      if (!res.ok) throw new Error(data.error);
+      
+      toast.success("Successfully synced records from ABHA!");
+      fetchDocuments(currentProfileId);
+    } catch (e: any) {
+      toast.error(e.message || "Failed to sync ABHA records");
+    } finally {
+      setIsSyncingAbha(false);
     }
   };
 
@@ -77,8 +128,10 @@ export default function VaultPage() {
     return matchesSearch && matchesCategory;
   });
 
-  const getProfileName = (profileId: string) =>
-    profiles.find(p => p.id === profileId)?.name || 'Unknown';
+  const getProfileName = (profileId: string) => {
+    const p = profiles.find(p => p.id === profileId);
+    return p ? formatProfileName(p) : 'Unknown';
+  };
 
   const getCategoryInfo = (cat: string) =>
     DOCUMENT_CATEGORIES.find(c => c.value === cat) || DOCUMENT_CATEGORIES[5];
@@ -158,7 +211,8 @@ export default function VaultPage() {
           fileUrl: dbDoc.file_url,
           date: dbDoc.date,
           tags: dbDoc.tags,
-          fileType: dbDoc.file_type
+          fileType: dbDoc.file_type,
+          isParsed: dbDoc.is_parsed
         }, ...prev]);
 
         setUploadingFiles(prev =>
@@ -224,7 +278,7 @@ export default function VaultPage() {
             }`}
           >
             <User className="w-4 h-4" />
-            {profile.name}
+            {formatProfileName(profile)}
           </button>
         ))}
       </div>
@@ -238,9 +292,17 @@ export default function VaultPage() {
             <span className="text-xs text-[#22C55E] font-medium">End-to-end encrypted · HIPAA compliant</span>
           </div>
         </div>
-        <Button className="gap-1.5" onClick={() => setShowUploadModal(true)}>
-          <Upload className="w-4 h-4" /> Upload Document
-        </Button>
+        <div className="flex gap-2">
+          {profiles.find(p => p.id === currentProfileId)?.isAbhaLinked && (
+            <Button variant="outline" className="gap-1.5 bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800" onClick={handleAbhaSync} disabled={isSyncingAbha}>
+              <RefreshCw className={cn("w-4 h-4", isSyncingAbha && "animate-spin")} /> 
+              Sync from ABHA
+            </Button>
+          )}
+          <Button className="gap-1.5" onClick={() => setShowUploadModal(true)}>
+            <Upload className="w-4 h-4" /> Upload Document
+          </Button>
+        </div>
       </div>
 
       {/* Drag and Drop Zone */}
@@ -414,7 +476,27 @@ export default function VaultPage() {
                       <Badge variant="secondary" className="text-[10px]" style={{ backgroundColor: `${catInfo.color}15`, color: catInfo.color }}>
                         {catInfo.label}
                       </Badge>
-                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      
+                      {/* AI Parse Button for List View */}
+                      {['lab_report', 'prescription', 'scan'].includes(doc.category) && (
+                        doc.isParsed ? (
+                          <Badge variant="outline" className="bg-green-50 text-green-600 border-green-200 dark:bg-green-900/20 text-[10px] ml-2">
+                            ✨ Parsed
+                          </Badge>
+                        ) : (
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="h-7 text-xs px-2 ml-2 bg-indigo-50 text-indigo-600 border-indigo-200 hover:bg-indigo-100 hover:text-indigo-700 dark:bg-indigo-900/20 dark:border-indigo-800"
+                            onClick={(e) => handleParseDocument(doc.id, e)}
+                            disabled={parsingDocId === doc.id}
+                          >
+                            {parsingDocId === doc.id ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : "✨ Analyze"}
+                          </Button>
+                        )
+                      )}
+
+                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity ml-auto">
                         <button className="p-1.5 rounded-lg hover:bg-muted"><Eye className="w-3.5 h-3.5 text-muted-foreground" /></button>
                         <button className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950" onClick={(e) => handleDelete(doc.id, e)}><Trash2 className="w-3.5 h-3.5 text-red-500" /></button>
                       </div>
@@ -447,6 +529,31 @@ export default function VaultPage() {
                         </Badge>
                       ))}
                     </div>
+                    
+                    {/* AI Parse Button for Grid View */}
+                    {['lab_report', 'prescription', 'scan'].includes(doc.category) && (
+                      <div className="mt-3 flex">
+                        {doc.isParsed ? (
+                          <Badge variant="outline" className="bg-green-50 text-green-600 border-green-200 dark:bg-green-900/20 text-xs w-full justify-center py-1">
+                            ✨ AI Parsed
+                          </Badge>
+                        ) : (
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="w-full text-xs bg-indigo-50 text-indigo-600 border-indigo-200 hover:bg-indigo-100 hover:text-indigo-700 dark:bg-indigo-900/20 dark:border-indigo-800"
+                            onClick={(e) => handleParseDocument(doc.id, e)}
+                            disabled={parsingDocId === doc.id}
+                          >
+                            {parsingDocId === doc.id ? (
+                              <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> Analyzing...</>
+                            ) : (
+                              "✨ Analyze with AI"
+                            )}
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>

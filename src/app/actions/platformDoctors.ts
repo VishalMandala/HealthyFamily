@@ -33,29 +33,5 @@ export async function searchPlatformDoctors(query: string) {
     return [];
   }
 
-  // If we have very few registered doctors (development mode), return some mock registered doctors to make testing the UI easier
-  if (data.length === 0) {
-    return [
-      {
-        id: 'mock_doc_platform_1',
-        name: 'Dr. Sarah Wilson',
-        specialization: 'Pediatrics',
-        qualification: 'MD, Pediatrics',
-        city: 'San Francisco',
-        state: 'CA',
-        avatar_url: null,
-      },
-      {
-        id: 'mock_doc_platform_2',
-        name: 'Dr. James Chen',
-        specialization: 'Cardiology',
-        qualification: 'MBBS, MD',
-        city: 'San Francisco',
-        state: 'CA',
-        avatar_url: null,
-      }
-    ];
-  }
-
   return data;
 }

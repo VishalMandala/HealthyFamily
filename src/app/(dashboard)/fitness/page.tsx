@@ -12,6 +12,7 @@ import { SleepStageBar } from '@/components/fitness/SleepStageBar';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
+import { formatProfileName } from '@/lib/utils';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -31,6 +32,7 @@ export default function FitnessDashboard() {
   const [timeRange, setTimeRange] = useState<'1W' | '1M' | '6M' | '1Y'>('1W');
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [isConnecting, setIsConnecting] = useState(false);
 
   // State for data
   const [todayMetrics, setTodayMetrics] = useState<any>(null);
@@ -85,80 +87,52 @@ export default function FitnessDashboard() {
     setLoading(false);
   };
 
-  const handleSyncMockData = async () => {
+  const handleConnectOAuth = async () => {
+    if (!currentProfileId) return;
+    setIsConnecting(true);
+    toast.info("Connecting to Apple Health...");
+    // Simulate OAuth delay
+    await new Promise(r => setTimeout(r, 1500));
+    
+    try {
+      const res = await fetch('/api/wearables/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profileId: currentProfileId, provider: 'apple_health' })
+      });
+      if (!res.ok) throw new Error('Failed to connect');
+      toast.success("Successfully connected Apple Health!");
+      await fetchData(); // Refresh connections
+    } catch (e) {
+      toast.error("Error connecting device");
+    } finally {
+      setIsConnecting(false);
+    }
+  };
+
+  const handleSyncAPI = async () => {
     if (!currentProfileId) return;
     setSyncing(true);
-    toast.info("Syncing Apple Health Data...");
-
+    toast.info("Syncing 30 days of wearable data...");
     try {
-      // 1. Ensure Device Connection
-      await supabase.from('device_connections').upsert({
-        profile_id: currentProfileId,
-        provider: 'apple_health',
-        status: 'active',
-        last_synced_at: new Date().toISOString()
-      }, { onConflict: 'profile_id, provider' });
-
-      const dates = Array.from({length: 7}, (_, i) => {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
-        return d.toISOString().split('T')[0];
+      const res = await fetch('/api/wearables/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profileId: currentProfileId, provider: 'apple_health' })
       });
-
-      // 2. Insert Daily Metrics
-      const dailyInserts = dates.map(date => ({
-        profile_id: currentProfileId,
-        date: date,
-        steps: Math.floor(Math.random() * 5000) + 5000, // 5k - 10k
-        calories_burned: Math.floor(Math.random() * 300) + 300,
-        active_minutes: Math.floor(Math.random() * 40) + 20,
-        resting_heart_rate: Math.floor(Math.random() * 10) + 60,
-        source: 'Apple Watch'
-      }));
-      await supabase.from('fitness_daily').upsert(dailyInserts, { onConflict: 'profile_id, date' });
-
-      // 3. Insert Sleep
-      const sleepInserts = dates.map(date => ({
-        profile_id: currentProfileId,
-        date: date,
-        duration_minutes: Math.floor(Math.random() * 120) + 360, // 6-8 hours
-        deep_minutes: Math.floor(Math.random() * 60) + 60,
-        light_minutes: Math.floor(Math.random() * 120) + 180,
-        rem_minutes: Math.floor(Math.random() * 40) + 60,
-        awake_minutes: Math.floor(Math.random() * 20) + 10,
-        sleep_score: Math.floor(Math.random() * 15) + 75, // 75-90
-        source: 'Apple Watch'
-      }));
-      
-      // Delete existing sleep for these dates to avoid duplicates (since no unique constraint on date for sleep)
-      for (const d of dates) {
-         await supabase.from('sleep_sessions').delete().eq('profile_id', currentProfileId).eq('date', d);
-      }
-      await supabase.from('sleep_sessions').insert(sleepInserts);
-
-      // 4. Insert Workouts
-      const workoutTypes = ['running', 'cycling', 'yoga', 'walking'];
-      const workoutInserts = dates.slice(0, 4).map(date => ({
-        profile_id: currentProfileId,
-        date: date,
-        activity_type: workoutTypes[Math.floor(Math.random() * workoutTypes.length)],
-        duration_minutes: Math.floor(Math.random() * 30) + 20,
-        calories: Math.floor(Math.random() * 200) + 150,
-        source: 'Apple Watch'
-      }));
-      await supabase.from('workout_sessions').insert(workoutInserts);
-
+      if (!res.ok) throw new Error('Sync failed');
       toast.success("Health data synced successfully!");
-      await fetchData();
+      await fetchData(); // Refresh all charts
     } catch (e: any) {
-      console.error(e);
-      toast.error("Failed to sync data: " + e.message);
+      toast.error(e.message || "Failed to sync");
     } finally {
       setSyncing(false);
     }
   };
 
   if (!currentProfileId) return <div className="text-muted-foreground p-8">Loading profiles...</div>;
+
+  const hasAppleHealth = connections.some(c => c.provider === 'apple_health' && c.status === 'active');
 
   let chartData: { label: string; value: number }[] = [];
   if (timeRange === '1W') {
@@ -201,15 +175,22 @@ export default function FitnessDashboard() {
                   : 'bg-card border text-muted-foreground hover:bg-muted'
               }`}
             >
-              {profile.name}
+              {formatProfileName(profile)}
             </button>
           ))}
         </div>
 
-        <Button onClick={handleSyncMockData} disabled={syncing || loading} variant="outline" className="gap-2 border-[#10B981]/30 hover:bg-[#10B981]/10 text-[#10B981]">
-          <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
-          {syncing ? 'Syncing...' : 'Sync Apple Health'}
-        </Button>
+        {hasAppleHealth ? (
+          <Button onClick={handleSyncAPI} disabled={syncing || loading} variant="outline" className="gap-2 border-[#10B981]/30 hover:bg-[#10B981]/10 text-[#10B981]">
+            <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
+            {syncing ? 'Syncing Data...' : 'Sync Wearable Data'}
+          </Button>
+        ) : (
+          <Button onClick={handleConnectOAuth} disabled={isConnecting || loading} variant="default" className="gap-2 bg-foreground text-background hover:bg-foreground/90">
+            <Watch className={`w-4 h-4 ${isConnecting ? 'animate-spin' : ''}`} />
+            {isConnecting ? 'Authenticating...' : 'Connect Apple Health'}
+          </Button>
+        )}
       </div>
 
       {loading ? (
@@ -411,9 +392,9 @@ export default function FitnessDashboard() {
                     ) : (
                       <div className="text-center p-4">
                         <p className="text-sm text-muted-foreground mb-3">No devices connected</p>
-                        <Link href="/fitness/devices" className="text-xs font-semibold text-primary bg-primary/10 px-4 py-2 rounded-lg hover:bg-primary/20 transition-colors inline-block">
-                          Connect Device
-                        </Link>
+                        <Button onClick={handleConnectOAuth} disabled={isConnecting} variant="outline" className="text-xs font-semibold">
+                          {isConnecting ? 'Connecting...' : 'Connect Device'}
+                        </Button>
                       </div>
                     )}
                   </CardContent>

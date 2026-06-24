@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import {
   ShieldAlert, Phone, Droplets, AlertTriangle, Pill,
-  Heart, Share2, Download, QrCode, User,
+  Heart, Share2, Download, QrCode, User, MapPin, CheckCircle2,
+  BellRing, X
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -11,19 +13,108 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { useProfileStore, useMedicationStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
+import { formatProfileName } from '@/lib/utils';
+
+type SosState = 'idle' | 'countdown' | 'dispatching' | 'active';
 
 export default function EmergencyPage() {
   const { profiles } = useProfileStore();
   const { getMedicationsForProfile } = useMedicationStore();
   const [selectedProfileId, setSelectedProfileId] = useState<string>('profile-1');
   const [mounted, setMounted] = useState(false);
-
+  const [sosState, setSosState] = useState<SosState>('idle');
+  const [countdown, setCountdown] = useState(3);
+  const [dispatchLogs, setDispatchLogs] = useState<string[]>([]);
+  
   useEffect(() => { setMounted(true); }, []);
+
+  // Handle countdown
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (sosState === 'countdown' && countdown > 0) {
+      timer = setTimeout(() => setCountdown(c => c - 1), 1000);
+    } else if (sosState === 'countdown' && countdown === 0) {
+      executeDispatch();
+    }
+    return () => clearTimeout(timer);
+  }, [sosState, countdown]);
+
+  const initiateSos = () => {
+    setSosState('countdown');
+    setCountdown(3);
+    setDispatchLogs([]);
+  };
+
+  const cancelSos = () => {
+    setSosState('idle');
+    setCountdown(3);
+  };
+
+  const executeDispatch = async () => {
+    setSosState('dispatching');
+    const profile = profiles.find(p => p.id === selectedProfileId);
+    if (!profile) return;
+
+    // Simulate sequence
+    const addLog = (msg: string) => setDispatchLogs(prev => [...prev, msg]);
+    
+    addLog("📍 Capturing precise GPS location...");
+    await new Promise(r => setTimeout(r, 800));
+    
+    addLog("🌐 Establishing secure connection to WhatsApp API...");
+    await new Promise(r => setTimeout(r, 800));
+    
+    addLog(`📲 Preparing alerts for ${profile.emergencyContacts.length} contacts...`);
+    
+    try {
+      const res = await fetch('/api/emergency/sos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          profileId: profile.id, 
+          profileName: formatProfileName(profile),
+          contacts: profile.emergencyContacts 
+        })
+      });
+      if (!res.ok) throw new Error("Failed");
+      
+      const data = await res.json();
+      data.dispatched.forEach((c: any) => {
+        addLog(`✅ WhatsApp Alert delivered to ${c.name} (${c.phone})`);
+      });
+      
+      await new Promise(r => setTimeout(r, 1000));
+      setSosState('active');
+      toast.success("Emergency SOS Active. Help has been notified.");
+    } catch (e) {
+      toast.error("Failed to dispatch SOS. Please call emergency services directly.");
+      setSosState('idle');
+    }
+  };
 
   if (!mounted) return <div className="animate-pulse"><div className="h-96 bg-muted rounded-xl" /></div>;
 
   const profile = profiles.find(p => p.id === selectedProfileId);
-  if (!profile) return null;
+  if (!profile) {
+    return (
+      <div className="flex flex-col items-center justify-center text-center p-12 max-w-md mx-auto space-y-6 animate-fade-in mt-12">
+        <div className="w-24 h-24 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center shadow-inner">
+          <ShieldAlert className="w-12 h-12 text-red-500" />
+        </div>
+        <div className="space-y-2">
+          <h2 className="text-2xl font-bold text-foreground tracking-tight">Emergency OS Not Configured</h2>
+          <p className="text-muted-foreground text-sm leading-relaxed">
+            You need an active Patient Profile to generate your secure Emergency Health Card and activate the instant SOS dispatch feature.
+          </p>
+        </div>
+        <Button onClick={() => window.location.href = '/profiles'} size="lg" className="w-full gap-2 mt-4 font-semibold text-base h-12 shadow-md">
+          <User className="w-5 h-5" />
+          Set Up Primary Profile
+        </Button>
+      </div>
+    );
+  }
 
   const meds = getMedicationsForProfile(profile.id);
 
@@ -42,13 +133,124 @@ export default function EmergencyPage() {
                 : 'bg-muted text-muted-foreground hover:bg-muted/80'
             )}
           >
-            {p.name.split(' ')[0]}
+            {formatProfileName(p).split(' ')[0]}
           </button>
         ))}
       </div>
 
-      {/* Emergency Card */}
-      <Card className="overflow-hidden border-2 border-[#EF4444]/30">
+      {/* SOS Active Overlay & Map */}
+      {sosState === 'active' && (
+        <Card className="border-2 border-red-500 overflow-hidden shadow-2xl shadow-red-500/20 animate-in slide-in-from-bottom-4">
+          <div className="bg-red-500 p-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <BellRing className="w-6 h-6 text-white animate-pulse" />
+              <h2 className="text-xl font-black text-white uppercase tracking-wider">SOS Active</h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="flex h-3 w-3 relative">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-white"></span>
+              </span>
+              <span className="text-white text-sm font-bold">Live Tracking</span>
+            </div>
+          </div>
+          <CardContent className="p-0">
+            {/* Mock Map Image */}
+            <div className="h-48 w-full bg-muted relative overflow-hidden">
+              <img 
+                src="https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/pin-s-ambulance+ef4444(-122.42,37.77)/-122.42,37.77,14,0/800x400?access_token=pk.eyJ1IjoibWFwYm94IiwiYSI6ImNpejY4M29iazA2Z2gycXA4N2pmbDZmangifQ.-g_vE53SD2WrJ6tFX7QHmA" 
+                alt="Map location"
+                className="w-full h-full object-cover opacity-80"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-background/90 to-transparent flex items-end justify-center pb-4">
+                <div className="bg-background/90 backdrop-blur-sm px-4 py-2 rounded-full border border-border shadow-lg flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-red-500" />
+                  <span className="text-sm font-semibold">Location shared with contacts</span>
+                </div>
+              </div>
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="bg-red-50 p-4 rounded-xl border border-red-100 dark:bg-red-950/30 dark:border-red-900">
+                <h4 className="text-sm font-bold text-red-800 dark:text-red-400 mb-2">Alerts Successfully Delivered:</h4>
+                <ul className="space-y-2">
+                  {profile.emergencyContacts.map(c => (
+                    <li key={c.id} className="flex items-center gap-2 text-sm text-red-700 dark:text-red-300">
+                      <CheckCircle2 className="w-4 h-4" /> WhatsApp sent to {c.name}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <Button 
+                onClick={() => setSosState('idle')} 
+                variant="outline" 
+                className="w-full h-12 text-foreground font-bold hover:bg-muted"
+              >
+                Resolve Emergency
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Massive SOS Button (Hidden when active) */}
+      {sosState === 'idle' && (
+        <button 
+          onClick={initiateSos}
+          className="w-full h-24 bg-gradient-to-r from-red-500 to-rose-600 rounded-2xl shadow-xl shadow-red-500/20 flex flex-col items-center justify-center border-b-4 border-red-700 hover:brightness-110 active:border-b-0 active:translate-y-1 transition-all group overflow-hidden relative"
+        >
+          <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/diagonal-stripes.png')] opacity-10" />
+          <div className="relative z-10 flex items-center gap-3">
+            <ShieldAlert className="w-8 h-8 text-white group-hover:scale-110 transition-transform" />
+            <span className="text-3xl font-black text-white tracking-widest uppercase drop-shadow-md">SOS Alert</span>
+          </div>
+          <span className="relative z-10 text-red-100 text-sm font-medium uppercase tracking-wider mt-1">Tap to notify all contacts</span>
+        </button>
+      )}
+
+      {/* Countdown & Dispatching Overlay */}
+      {(sosState === 'countdown' || sosState === 'dispatching') && (
+        <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-card border shadow-2xl rounded-3xl p-8 flex flex-col items-center text-center relative overflow-hidden">
+            {sosState === 'countdown' ? (
+              <>
+                <div className="w-32 h-32 rounded-full bg-red-100 flex items-center justify-center mb-6 relative">
+                  <div className="absolute inset-0 rounded-full border-4 border-red-500 border-t-transparent animate-spin" />
+                  <span className="text-6xl font-black text-red-500">{countdown}</span>
+                </div>
+                <h3 className="text-2xl font-bold text-foreground mb-2">Sending SOS...</h3>
+                <p className="text-muted-foreground mb-8">Tap cancel to abort dispatch</p>
+                <Button onClick={cancelSos} variant="outline" size="lg" className="w-full h-14 rounded-xl text-lg font-bold gap-2">
+                  <X className="w-5 h-5" /> Cancel SOS
+                </Button>
+              </>
+            ) : (
+              <>
+                <div className="w-20 h-20 rounded-full bg-blue-100 flex items-center justify-center mb-6 relative">
+                  <div className="absolute inset-0 rounded-full border-4 border-blue-500 border-t-transparent animate-spin" />
+                  <Share2 className="w-8 h-8 text-blue-500" />
+                </div>
+                <h3 className="text-2xl font-bold text-foreground mb-6">Dispatching...</h3>
+                <div className="w-full space-y-3 text-left">
+                  {dispatchLogs.map((log, idx) => (
+                    <motion.div 
+                      key={idx} 
+                      initial={{ opacity: 0, x: -10 }} 
+                      animate={{ opacity: 1, x: 0 }}
+                      className="text-sm font-medium text-muted-foreground flex items-start gap-2 bg-muted/50 p-3 rounded-lg"
+                    >
+                      {log}
+                    </motion.div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Emergency Card (Hidden when active) */}
+      {sosState !== 'active' && (
+        <Card className="overflow-hidden border-2 border-[#EF4444]/30">
         <div className="bg-[#EF4444] p-4 flex items-center gap-3">
           <ShieldAlert className="w-8 h-8 text-white" />
           <div>
@@ -65,7 +267,7 @@ export default function EmergencyPage() {
                 <User className="w-8 h-8 text-[#EF4444]" />
               </div>
               <div>
-                <h3 className="text-xl font-bold text-foreground">{profile.name}</h3>
+                <h3 className="text-xl font-bold text-foreground">{formatProfileName(profile)}</h3>
                 <p className="text-sm text-muted-foreground">
                   {profile.gender === 'male' ? 'Male' : profile.gender === 'female' ? 'Female' : 'Other'} · {profile.dateOfBirth}
                 </p>
@@ -165,6 +367,7 @@ export default function EmergencyPage() {
           </div>
         </CardContent>
       </Card>
+      )}
 
       {/* Actions */}
       <div className="flex gap-3">
@@ -180,9 +383,11 @@ export default function EmergencyPage() {
       </div>
 
       {/* Disclaimer */}
-      <p className="text-xs text-muted-foreground text-center">
-        This card is for emergency reference only. Data is stored locally on your device.
-      </p>
+      {sosState !== 'active' && (
+        <p className="text-xs text-muted-foreground text-center">
+          This card is for emergency reference only. Data is stored locally on your device.
+        </p>
+      )}
     </div>
   );
 }

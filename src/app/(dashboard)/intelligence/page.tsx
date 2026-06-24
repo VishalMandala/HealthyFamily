@@ -13,6 +13,7 @@ import type { HealthMetric } from '@/lib/types';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import Link from 'next/link';
+import { formatProfileName } from '@/lib/utils';
 
 export default function IntelligencePage() {
   const { profiles } = useProfileStore();
@@ -249,7 +250,10 @@ export default function IntelligencePage() {
       'thyroid_t3': 'Active Thyroid Hormone (T3)',
       'thyroid_t4': 'Storage Thyroid Hormone (T4)'
     };
-    return names[type] || type;
+    if (names[type]) return names[type];
+    
+    // Auto-format AI generated snake_case keys (e.g. ldl_cholesterol -> LDL Cholesterol)
+    return type.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
   };
 
   const getReferenceZones = (type: string) => {
@@ -391,7 +395,7 @@ export default function IntelligencePage() {
               <CardHeader className="bg-muted/50 border-b border-border pb-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <CardTitle className="text-lg">{profile.name}</CardTitle>
+                    <CardTitle className="text-lg">{formatProfileName(profile)}</CardTitle>
                     <CardDescription>Health Score</CardDescription>
                   </div>
                   <div className={cn(
@@ -516,7 +520,7 @@ export default function IntelligencePage() {
                           {report.reportType}
                         </CardTitle>
                         <CardDescription className="mt-1">
-                          {profile?.name} • {new Date(report.date).toLocaleDateString()}
+                          {profile ? formatProfileName(profile) : 'Unknown'} • {new Date(report.date).toLocaleDateString()}
                         </CardDescription>
                       </div>
                       <Badge variant="outline" className={cn("uppercase text-[10px] tracking-wider", severityColor)}>
@@ -574,7 +578,7 @@ export default function IntelligencePage() {
                       value={newMetric.profileId}
                       onChange={(e) => setNewMetric({ ...newMetric, profileId: e.target.value })}
                     >
-                      {profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      {profiles.map(p => <option key={p.id} value={p.id}>{formatProfileName(p)}</option>)}
                     </select>
                   </div>
                   

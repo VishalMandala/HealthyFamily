@@ -25,12 +25,31 @@ interface InnerDoctorMapProps {
   doctors: any[];
   onDoctorClick?: (doctor: any) => void;
   height: string;
+  locatedDoctor?: any;
+  userLocation?: { lat: number; lng: number } | null;
 }
 
-export default function InnerDoctorMap({ doctors, onDoctorClick, height }: InnerDoctorMapProps) {
+function MapController({ locatedDoctor, userLocation }: { locatedDoctor?: any, userLocation?: { lat: number, lng: number } | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (locatedDoctor && locatedDoctor.latitude && locatedDoctor.longitude) {
+      map.flyTo([locatedDoctor.latitude, locatedDoctor.longitude], 15, { duration: 1.5 });
+    }
+  }, [locatedDoctor, map]);
+
+  useEffect(() => {
+    if (userLocation) {
+      map.flyTo([userLocation.lat, userLocation.lng], 12, { duration: 1.5 });
+    }
+  }, [userLocation, map]);
+
+  return null;
+}
+
+export default function InnerDoctorMap({ doctors, onDoctorClick, height, locatedDoctor, userLocation }: InnerDoctorMapProps) {
   const validDoctors = doctors.filter((d) => d.latitude && d.longitude);
 
-  if (validDoctors.length === 0) {
+  if (validDoctors.length === 0 && !userLocation) {
     return (
       <div style={{ height }} className="bg-gradient-to-br from-primary/5 via-muted to-primary/10 flex items-center justify-center rounded-xl">
         <div className="text-center">
@@ -41,11 +60,19 @@ export default function InnerDoctorMap({ doctors, onDoctorClick, height }: Inner
     );
   }
 
-  // Calculate center of all doctors
-  const lats = validDoctors.map(d => d.latitude!);
-  const lngs = validDoctors.map(d => d.longitude!);
-  const centerLat = lats.reduce((a, b) => a + b, 0) / lats.length;
-  const centerLng = lngs.reduce((a, b) => a + b, 0) / lngs.length;
+  // Calculate center of all doctors or use user location
+  let centerLat = 20.5937; // Default India
+  let centerLng = 78.9629;
+  
+  if (userLocation) {
+    centerLat = userLocation.lat;
+    centerLng = userLocation.lng;
+  } else if (validDoctors.length > 0) {
+    const lats = validDoctors.map(d => d.latitude!);
+    const lngs = validDoctors.map(d => d.longitude!);
+    centerLat = lats.reduce((a, b) => a + b, 0) / lats.length;
+    centerLng = lngs.reduce((a, b) => a + b, 0) / lngs.length;
+  }
 
   const createCustomIcon = (doctor: any) => {
     const isReg = doctor.isRegistered !== false; // true or undefined is registered
@@ -80,11 +107,12 @@ export default function InnerDoctorMap({ doctors, onDoctorClick, height }: Inner
         center={[centerLat, centerLng]} 
         zoom={validDoctors.length === 1 ? 14 : 11} 
         style={{ height: '100%', width: '100%' }}
-        scrollWheelZoom={false}
+        scrollWheelZoom={true}
       >
+        <MapController locatedDoctor={locatedDoctor} />
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution='&copy; Google Maps'
+          url="https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}"
         />
         {validDoctors.map((doctor) => (
           <Marker 

@@ -49,7 +49,7 @@ export default function LoginPage() {
     setLoading(true);
 
     const { error } = await supabase.auth.signInWithOtp({
-      phone,
+      phone: `+91${phone}`,
     });
 
     setLoading(false);
@@ -66,7 +66,7 @@ export default function LoginPage() {
     setLoading(true);
 
     const { error } = await supabase.auth.verifyOtp({
-      phone,
+      phone: `+91${phone}`,
       token: otp,
       type: 'sms',
     });
@@ -82,7 +82,7 @@ export default function LoginPage() {
   };
 
   return (
-    <Card className="border-border shadow-lg">
+    <Card className="border-border shadow-lg max-w-md mx-auto">
       <CardHeader className="space-y-1 text-center">
         <CardTitle className="text-2xl">Welcome back</CardTitle>
         <CardDescription>
@@ -137,17 +137,22 @@ export default function LoginPage() {
               <form onSubmit={handleSendOtp} className="space-y-4">
                 <div className="space-y-2">
                   <label className="text-sm font-medium leading-none" htmlFor="phone">Mobile Number</label>
-                  <Input
-                    id="phone"
-                    type="tel"
-                    placeholder="+91 9876543210"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    required
-                    disabled={loading}
-                    className="h-11"
-                  />
-                  <p className="text-xs text-muted-foreground">Include country code (e.g., +91)</p>
+                  <div className="flex">
+                    <div className="flex items-center justify-center px-3 border border-r-0 border-input rounded-l-md bg-muted text-sm text-muted-foreground font-medium">
+                      +91
+                    </div>
+                    <Input
+                      id="phone"
+                      type="tel"
+                      placeholder="9876543210"
+                      value={phone.replace(/^\+91/, '')} // Ensure state doesn't stack if modified elsewhere
+                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      required
+                      disabled={loading}
+                      className="h-11 rounded-l-none"
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground">OTP will be sent via SMS</p>
                 </div>
                 <Button type="submit" className="w-full h-11 text-base font-medium" disabled={loading}>
                   {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Sending OTP...</> : 'Send OTP'}
@@ -222,6 +227,13 @@ export default function LoginPage() {
           Don't have an account?{' '}
           <Link href="/register" className="text-primary font-medium hover:underline">
             Create one
+          </Link>
+        </div>
+        
+        <div className="text-center text-sm mt-2">
+          Are you a doctor?{' '}
+          <Link href="/doctor/login" className="text-primary font-medium hover:underline">
+            Doctor Sign In
           </Link>
         </div>
       </CardContent>

@@ -1,4 +1,5 @@
 'use client';
+import { formatProfileName } from '@/lib/utils';
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -7,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useFamilyStore, useVisitStore } from '@/lib/store';
+import { useProfileStore, useVisitStore } from '@/lib/store';
 import { format, addDays } from 'date-fns';
 
 interface BookAppointmentModalProps {
@@ -18,11 +19,11 @@ interface BookAppointmentModalProps {
 }
 
 export function BookAppointmentModal({ doctor, hospital, onClose, onSuccess }: BookAppointmentModalProps) {
-  const { members } = useFamilyStore();
+  const { profiles } = useProfileStore();
   const { addVisit } = useVisitStore();
   
   const [step, setStep] = useState<1 | 2>(1);
-  const [selectedProfileId, setSelectedProfileId] = useState<string>(members[0]?.userId || '');
+  const [selectedProfileId, setSelectedProfileId] = useState<string>(profiles[0]?.id || '');
   const [selectedDate, setSelectedDate] = useState<Date>(addDays(new Date(), 1));
   const [selectedTime, setSelectedTime] = useState<string>('');
   const [reasonCategory, setReasonCategory] = useState<string>('');
@@ -57,6 +58,8 @@ export function BookAppointmentModal({ doctor, hospital, onClose, onSuccess }: B
       status: 'scheduled' as const,
       type: 'clinic' as const, // Or allow user to select 'online'
       isEmergency: false,
+      prescriptionsGiven: [],
+      testsOrdered: [],
     };
 
     await addVisit(newVisit);
@@ -97,22 +100,34 @@ export function BookAppointmentModal({ doctor, hospital, onClose, onSuccess }: B
                   <label className="text-sm font-semibold flex items-center gap-2">
                     <User className="w-4 h-4 text-primary" /> Who is this appointment for?
                   </label>
-                  <Select value={selectedProfileId} onValueChange={setSelectedProfileId}>
-                    <SelectTrigger className="w-full h-12 px-4 rounded-xl border border-border bg-background focus:ring-2 focus:ring-primary/50">
-                      <SelectValue placeholder="Select a family member" />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl border-border shadow-xl">
-                      {members.map(m => {
-                        const name = m.user?.raw_user_meta_data?.name || m.user?.email || 'Unknown Member';
-                        return (
-                          <SelectItem key={m.userId} value={m.userId} className="py-3 px-4 focus:bg-primary/10 focus:text-primary cursor-pointer transition-colors rounded-lg">
-                            <span className="font-medium">{name}</span>
-                            <span className="text-muted-foreground ml-2 text-xs bg-muted px-2 py-0.5 rounded-full">{m.role}</span>
-                          </SelectItem>
-                        );
-                      })}
-                    </SelectContent>
-                  </Select>
+                  {profiles.length === 0 ? (
+                    <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-xl">
+                      <p className="text-sm text-amber-800 dark:text-amber-200">
+                        You need to create a <strong>Patient Profile</strong> first before you can book an appointment. 
+                        Please go to the <strong>Profiles</strong> tab to set up your primary profile.
+                      </p>
+                    </div>
+                  ) : (
+                    <Select value={selectedProfileId} onValueChange={(val) => setSelectedProfileId(val || '')}>
+                      <SelectTrigger className="w-full h-12 px-4 rounded-xl border border-border bg-background focus:ring-2 focus:ring-primary/50">
+                        <SelectValue placeholder="Select a family member" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl border-border shadow-xl">
+                        {profiles.map(p => {
+                          const formattedName = formatProfileName(p)
+                            .split(/[._-]/)
+                            .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                            .join(' ');
+                          return (
+                            <SelectItem key={p.id} value={p.id} className="py-3 px-4 focus:bg-primary/10 focus:text-primary cursor-pointer transition-colors rounded-lg">
+                              <span className="font-medium">{formattedName}</span>
+                              <span className="text-muted-foreground ml-2 text-xs bg-muted px-2 py-0.5 rounded-full">Family Member</span>
+                            </SelectItem>
+                          );
+                        })}
+                      </SelectContent>
+                    </Select>
+                  )}
                 </div>
 
                 <div className="space-y-3">
@@ -122,7 +137,7 @@ export function BookAppointmentModal({ doctor, hospital, onClose, onSuccess }: B
                   <Select 
                     value={reasonCategory} 
                     onValueChange={(val) => {
-                      setReasonCategory(val);
+                      setReasonCategory(val || '');
                       if (val !== 'Other') setReasonDetail('');
                     }}
                   >

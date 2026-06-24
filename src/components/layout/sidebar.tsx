@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Users, UserCircle, FolderHeart, Pill,
   CalendarDays, FileText, Bot, ShieldAlert, Baby, ChevronLeft,
   ChevronRight, Heart, Settings, LogOut, X, Syringe, TrendingUp,
-  Stethoscope, ClipboardList, Activity, Search
+  Stethoscope, ClipboardList, Activity, Search, Video, Shield
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUIStore } from '@/lib/store';
@@ -17,10 +17,12 @@ const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, category: 'OVERVIEW' },
   { href: '/profiles', label: 'Profiles', icon: UserCircle, category: 'OVERVIEW' },
   { href: '/vault', label: 'Health Vault', icon: FolderHeart, category: 'RECORDS' },
+  { href: '/insurance', label: 'Insurance Wallet', icon: Shield, category: 'RECORDS' },
   { href: '/medications', label: 'Medications', icon: Pill, category: 'RECORDS' },
   { href: '/appointments', label: 'Appointments', icon: CalendarDays, category: 'RECORDS' },
   { href: '/find-doctors', label: 'Find Doctors', icon: Search, category: 'CARE' },
   { href: '/doctors', label: 'My Doctors', icon: Stethoscope, category: 'CARE' },
+  { href: '/telemedicine', label: 'Telemedicine', icon: Video, category: 'CARE' },
   { href: '/visits', label: 'Visits', icon: ClipboardList, category: 'CARE' },
   { href: '/prescriptions', label: 'Prescriptions', icon: FileText, category: 'CARE' },
   { href: '/fitness', label: 'Fitness', icon: Activity, category: 'WELLNESS' },
@@ -34,9 +36,7 @@ const navItems = [
   { href: '/pregnancy', label: 'Pregnancy', icon: Baby, category: 'FAMILY' },
 ];
 
-const bottomItems = [
-  { href: '/settings', label: 'Settings', icon: Settings },
-];
+const bottomItems: { href: string; label: string; icon: any }[] = [];
 
 export function Sidebar() {
   const pathname = usePathname();

@@ -17,6 +17,7 @@ import { useVisitStore, useProfileStore, useDoctorStore, useFamilyStore, useAppo
 import { cn } from '@/lib/utils';
 import { format, isThisMonth, isThisYear, formatDistanceToNow } from 'date-fns';
 import type { Visit, VisitStatus, PatientProfile } from '@/lib/types';
+import { formatProfileName } from '@/lib/utils';
 
 // ── Animation Variants ──────────────────────────────────────
 
@@ -109,7 +110,7 @@ function AddVisitForm({
               required
             >
               {profiles.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
+                <option key={p.id} value={p.id}>{formatProfileName(p)}</option>
               ))}
             </select>
           </div>
@@ -502,7 +503,7 @@ export default function VisitsPage() {
                 )}
                 style={selectedProfileId === p.id ? { backgroundColor: avatarColors[idx % avatarColors.length] } : undefined}
               >
-                {p.name}
+                {formatProfileName(p)}
               </button>
             ))}
           </div>

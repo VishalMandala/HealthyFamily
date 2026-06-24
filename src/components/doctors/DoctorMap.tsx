@@ -23,6 +23,8 @@ interface DoctorMapProps {
   doctors: DoctorProfile[];
   onDoctorClick?: (doctor: DoctorProfile) => void;
   height?: string;
+  locatedDoctor?: any;
+  userLocation?: { lat: number; lng: number } | null;
 }
 
 export function DoctorMap(props: DoctorMapProps) {

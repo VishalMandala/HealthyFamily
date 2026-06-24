@@ -28,7 +28,6 @@ function getPageTitle(pathname: string): string {
     '/intelligence': 'Health Timeline Intelligence',
     '/ai-companion': 'AI Companion',
     '/emergency': 'Emergency Card',
-    '/pregnancy': 'Pregnancy Companion',
     '/settings': 'Settings',
     '/doctor-dashboard': 'Doctor Dashboard',
     '/doctor-dashboard/appointments': 'Appointments',
@@ -36,7 +35,19 @@ function getPageTitle(pathname: string): string {
     '/doctor-dashboard/hospitals': 'Hospitals',
     '/doctor-dashboard/settings': 'Settings',
   };
-  return titles[pathname] || 'HealthyFamily';
+  const adminTitles: Record<string, string> = {
+    '/admin': 'Analytics Dashboard',
+    '/admin/providers': 'Doctors',
+    '/admin/hospitals': 'Hospitals & Clinics',
+    '/admin/users': 'User Directory',
+    '/admin/settings': 'Platform Settings',
+    '/admin/broadcasts': 'Broadcasts',
+    '/admin/support': 'Support Tickets',
+    '/admin/content': 'Content Manager',
+    '/admin/logs': 'Health & Logs',
+  };
+  const allTitles = { ...titles, ...adminTitles };
+  return allTitles[pathname] || 'HealthyFamily';
 }
 
 function getPageBreadcrumb(pathname: string): string | null {
@@ -55,6 +66,15 @@ function getPageBreadcrumb(pathname: string): string | null {
     '/intelligence': 'Wellness · Intelligence',
     '/ai-companion': 'Family · AI Companion',
     '/pregnancy': 'Family · Pregnancy',
+    '/admin': 'Platform · Admin',
+    '/admin/providers': 'Platform · Doctors',
+    '/admin/hospitals': 'Platform · Hospitals',
+    '/admin/users': 'Platform · Users',
+    '/admin/settings': 'Platform · Settings',
+    '/admin/broadcasts': 'Platform · Broadcasts',
+    '/admin/support': 'Platform · Support',
+    '/admin/content': 'Platform · Content',
+    '/admin/logs': 'Platform · Logs',
   };
   return breadcrumbs[pathname] || null;
 }
@@ -199,8 +219,12 @@ export function Header() {
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
-                <DropdownMenuItem>Profile</DropdownMenuItem>
-                <DropdownMenuItem>Settings</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push('/profiles')} className="cursor-pointer">
+                  Profile
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push('/settings')} className="cursor-pointer">
+                  Settings
+                </DropdownMenuItem>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>

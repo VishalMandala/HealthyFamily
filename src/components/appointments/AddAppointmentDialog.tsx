@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { formatProfileName } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,7 +20,7 @@ export function AddAppointmentDialog({
   const { doctors } = useDoctorStore();
   const { addAppointment } = useAppointmentStore();
 
-  const [profileId, setProfileId] = useState('');
+  const [profileId, setProfileId] = useState(profiles.length > 0 ? profiles[0].id : '');
   const [title, setTitle] = useState('');
   const [type, setType] = useState('doctor-visit');
   const [doctorId, setDoctorId] = useState('');
@@ -27,6 +28,12 @@ export function AddAppointmentDialog({
   const [dateTime, setDateTime] = useState('');
   const [notes, setNotes] = useState('');
   const [syncToGoogle, setSyncToGoogle] = useState(true);
+
+  React.useEffect(() => {
+    if (!profileId && profiles.length > 0) {
+      setProfileId(profiles[0].id);
+    }
+  }, [profiles, profileId]);
 
   const handleSave = async () => {
     if (!profileId || !title || !dateTime) return;
@@ -77,15 +84,45 @@ export function AddAppointmentDialog({
                 <SelectValue placeholder="Select patient" />
               </SelectTrigger>
               <SelectContent>
-                {profiles.map(p => (
-                  <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                ))}
+                {profiles.map(p => {
+                  const formattedName = formatProfileName(p)
+                    .split(/[._-]/)
+                    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                    .join(' ');
+                  return <SelectItem key={p.id} value={p.id}>{formattedName}</SelectItem>;
+                })}
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-2">
             <Label>Title</Label>
-            <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g., General Checkup" />
+            <Select 
+              value={['General Checkup', 'Follow-up', 'Consultation', 'Vaccination', 'Lab Test'].includes(title) ? title : (title ? 'Other' : '')} 
+              onValueChange={(val) => {
+                if (val === 'Other') setTitle('Other Appointment');
+                else setTitle(val || '');
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select appointment title" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="General Checkup">General Checkup</SelectItem>
+                <SelectItem value="Follow-up">Follow-up</SelectItem>
+                <SelectItem value="Consultation">Consultation</SelectItem>
+                <SelectItem value="Vaccination">Vaccination</SelectItem>
+                <SelectItem value="Lab Test">Lab Test</SelectItem>
+                <SelectItem value="Other">Other</SelectItem>
+              </SelectContent>
+            </Select>
+            {!['General Checkup', 'Follow-up', 'Consultation', 'Vaccination', 'Lab Test', ''].includes(title) && (
+              <Input 
+                value={title} 
+                onChange={e => setTitle(e.target.value)} 
+                placeholder="Enter custom title" 
+                className="mt-2"
+              />
+            )}
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">

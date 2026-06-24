@@ -7,7 +7,7 @@ import { persist } from 'zustand/middleware';
 import { createClient } from '@/lib/supabase/client';
 import type {
   User, Family, FamilyMember, PatientProfile, HealthDocument,
-  Medication, AdherenceLog, Appointment, PrescriptionAnalysis,
+  Medication, MedicationLog, AdherenceLog, Appointment, PrescriptionAnalysis,
   PregnancyProfile, ActivityItem, Notification, AIConversation,
   Vaccination, HealthMetric, HealthMetricType, RadiologyReport,
   DischargeCareplan, MilestoneAchievement
@@ -190,8 +190,16 @@ export const useFamilyStore = create<FamilyState>()((set, get) => ({
             userId: user.id,
             role: 'owner',
             status: 'active',
-            user: { email: user.email || '', name: user.user_metadata?.full_name || '', avatarUrl: '' },
-            joinedAt: new Date().toISOString()
+            user: { 
+              id: user.id, 
+              email: user.email || '', 
+              name: user.user_metadata?.full_name || '', 
+              avatarUrl: '',
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            },
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
           }],
           initialized: true
         });
@@ -260,11 +268,15 @@ export const useProfileStore = create<ProfileState>()((set, get) => ({
     if (get().initialized) return;
     const supabase = createClient();
     const { data } = await supabase.from('patient_profiles').select('*');
-    if (data) {
+    
+    if (data && data.length > 0) {
       const mapped = data.map((d: any) => ({
         id: d.id,
         familyId: d.family_id,
-        name: d.name,
+        firstName: d.first_name || (d.name ? d.name.split(' ')[0] : 'Unknown'),
+        middleName: d.middle_name || '',
+        lastName: d.last_name || (d.name && d.name.includes(' ') ? d.name.substring(d.name.indexOf(' ') + 1) : ''),
+        phone: d.phone || '',
         dateOfBirth: d.date_of_birth,
         gender: d.gender as any,
         bloodGroup: d.blood_group as any,
@@ -274,6 +286,9 @@ export const useProfileStore = create<ProfileState>()((set, get) => ({
         allergies: d.allergies || [],
         surgeries: [],
         medicalHistory: [],
+        abhaNumber: d.abha_number,
+        abhaLinkedAt: d.abha_linked_at,
+        isAbhaLinked: d.is_abha_linked,
         createdAt: d.created_at,
         updatedAt: d.updated_at || d.created_at
       }));
@@ -283,6 +298,71 @@ export const useProfileStore = create<ProfileState>()((set, get) => ({
         initialized: true 
       });
     } else {
+      // Auto-provision a profile if the user has none
+      const { data: authData } = await supabase.auth.getUser();
+      const user = authData?.user;
+      
+      if (user) {
+        const { useFamilyStore } = await import('@/lib/store');
+        const familyId = useFamilyStore.getState().family?.id;
+        
+        if (familyId) {
+          const meta = user.user_metadata || {};
+          
+          let profileName = 'My Profile';
+          if (meta.first_name || meta.last_name) {
+            profileName = [meta.first_name, meta.middle_name, meta.last_name].filter(Boolean).join(' ');
+          } else if (meta.full_name) {
+            profileName = meta.full_name;
+          } else if (user.email) {
+            profileName = user.email.split('@')[0];
+          }
+
+          const newProfile = {
+            family_id: familyId,
+            name: profileName,
+            date_of_birth: meta.dob || '2000-01-01',
+            gender: meta.gender || 'prefer-not-to-say'
+          };
+          
+          const { data: insertedData, error: insertError } = await supabase
+            .from('patient_profiles')
+            .insert(newProfile)
+            .select('*')
+            .single();
+            
+          if (!insertError && insertedData) {
+            const mapped = {
+              id: insertedData.id,
+              familyId: insertedData.family_id,
+              firstName: insertedData.first_name || (insertedData.name ? insertedData.name.split(' ')[0] : 'Unknown'),
+              middleName: insertedData.middle_name || '',
+              lastName: insertedData.last_name || (insertedData.name && insertedData.name.includes(' ') ? insertedData.name.substring(insertedData.name.indexOf(' ') + 1) : ''),
+              phone: insertedData.phone || '',
+              dateOfBirth: insertedData.date_of_birth,
+              gender: insertedData.gender as any,
+              bloodGroup: insertedData.blood_group as any,
+              avatarUrl: insertedData.avatar_url,
+              emergencyContacts: insertedData.emergency_contacts || [],
+              conditions: insertedData.chronic_conditions || [],
+              allergies: insertedData.allergies || [],
+              surgeries: [],
+              medicalHistory: [],
+              abhaNumber: insertedData.abha_number,
+              abhaLinkedAt: insertedData.abha_linked_at,
+              isAbhaLinked: insertedData.is_abha_linked,
+              createdAt: insertedData.created_at,
+              updatedAt: insertedData.updated_at || insertedData.created_at
+            };
+            set({
+              profiles: [mapped],
+              selectedProfileId: mapped.id,
+              initialized: true
+            });
+            return;
+          }
+        }
+      }
       set({ initialized: true });
     }
   },
@@ -290,7 +370,10 @@ export const useProfileStore = create<ProfileState>()((set, get) => ({
     const supabase = createClient();
     const { data, error } = await supabase.from('patient_profiles').insert({
       family_id: profile.familyId,
-      name: profile.name,
+      first_name: profile.firstName,
+      middle_name: profile.middleName,
+      last_name: profile.lastName,
+      phone: profile.phone,
       date_of_birth: profile.dateOfBirth,
       gender: profile.gender,
       blood_group: profile.bloodGroup,
@@ -307,7 +390,10 @@ export const useProfileStore = create<ProfileState>()((set, get) => ({
       const newProfile: PatientProfile = {
         id: data.id,
         familyId: data.family_id,
-        name: data.name,
+        firstName: data.first_name || '',
+        middleName: data.middle_name || '',
+        lastName: data.last_name || '',
+        phone: data.phone || '',
         dateOfBirth: data.date_of_birth,
         gender: data.gender as any,
         bloodGroup: data.blood_group as any,
@@ -329,14 +415,17 @@ export const useProfileStore = create<ProfileState>()((set, get) => ({
     }));
     const supabase = createClient();
     const dbUpdates: any = {};
-    if (updates.name) dbUpdates.name = updates.name;
-    if (updates.dateOfBirth) dbUpdates.date_of_birth = updates.dateOfBirth;
-    if (updates.gender) dbUpdates.gender = updates.gender;
-    if (updates.bloodGroup) dbUpdates.blood_group = updates.bloodGroup;
-    if (updates.avatarUrl) dbUpdates.avatar_url = updates.avatarUrl;
-    if (updates.emergencyContacts) dbUpdates.emergency_contacts = updates.emergencyContacts;
-    if (updates.allergies) dbUpdates.allergies = updates.allergies;
-    if (updates.conditions) dbUpdates.chronic_conditions = updates.conditions;
+    if (updates.firstName !== undefined) dbUpdates.first_name = updates.firstName;
+    if (updates.middleName !== undefined) dbUpdates.middle_name = updates.middleName;
+    if (updates.lastName !== undefined) dbUpdates.last_name = updates.lastName;
+    if (updates.phone !== undefined) dbUpdates.phone = updates.phone;
+    if (updates.dateOfBirth !== undefined) dbUpdates.date_of_birth = updates.dateOfBirth;
+    if (updates.gender !== undefined) dbUpdates.gender = updates.gender;
+    if (updates.bloodGroup !== undefined) dbUpdates.blood_group = updates.bloodGroup;
+    if (updates.avatarUrl !== undefined) dbUpdates.avatar_url = updates.avatarUrl;
+    if (updates.emergencyContacts !== undefined) dbUpdates.emergency_contacts = updates.emergencyContacts;
+    if (updates.allergies !== undefined) dbUpdates.allergies = updates.allergies;
+    if (updates.conditions !== undefined) dbUpdates.chronic_conditions = updates.conditions;
     
     await supabase.from('patient_profiles').update(dbUpdates).eq('id', id);
   },
@@ -1442,3 +1531,4 @@ export { useDoctorStore } from './doctors';
 export { useHospitalStore } from './hospitals';
 export { useVisitStore } from './visits';
 export { useFitnessStore } from './fitness';
+export { useInsuranceStore } from './insurance';

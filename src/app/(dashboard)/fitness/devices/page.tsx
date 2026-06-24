@@ -8,6 +8,7 @@ import { useProfileStore } from '@/lib/store';
 import { useFitnessStore } from '@/lib/store/index';
 import { DeviceCard } from '@/components/fitness/DeviceCard';
 import type { FitnessProvider } from '@/lib/types';
+import { formatProfileName } from '@/lib/utils';
 
 const PROVIDERS: { id: FitnessProvider; name: string }[] = [
   { id: 'apple_health', name: 'Apple Health' },
@@ -22,8 +23,8 @@ export default function FitnessDevices() {
   const { profiles } = useProfileStore();
   
   const displayProfiles = profiles.length > 0 ? profiles : [
-    { id: 'p1', name: 'Demo Profile 1' },
-    { id: 'p2', name: 'Demo Profile 2' }
+    { id: 'p1', firstName: 'Demo', lastName: 'Profile 1' } as any,
+    { id: 'p2', firstName: 'Demo', lastName: 'Profile 2' } as any
   ];
 
   const [activeProfileId, setActiveProfileId] = useState<string | undefined>(undefined);
@@ -68,7 +69,7 @@ export default function FitnessDevices() {
                 : 'bg-card border text-muted-foreground hover:bg-muted'
             }`}
           >
-            {profile.name}
+            {formatProfileName(profile)}
           </button>
         ))}
       </div>

@@ -6,8 +6,12 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Users, UserCheck, XCircle, CheckCircle2, Search, Activity, CalendarDays, Link } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import { getPatientConnections, updateConnectionStatus } from '@/app/actions/doctorDashboard';
 
 export default function DoctorPatientsPage() {
+  const router = useRouter();
   const [connections, setConnections] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -19,49 +23,21 @@ export default function DoctorPatientsPage() {
 
   const fetchConnections = async () => {
     setLoading(true);
-    const { data: authData } = await supabase.auth.getUser();
-    if (!authData.user) return;
-
-    // We need to fetch family_doctors, and join families, then join patient_profiles
-    // However, Supabase auto-joins only one level deep easily unless explicitly structured.
-    // So we fetch family_doctors with family, then fetch profiles separately or via nested.
-    
-    const { data: doctorData } = await supabase.from('doctors').select('id').eq('auth_user_id', authData.user.id).single();
-    if (!doctorData) return;
-
-    const { data: fdData } = await supabase
-      .from('family_doctors')
-      .select(`
-        id, status, created_at, family_id,
-        families ( id, name )
-      `)
-      .eq('doctor_id', doctorData.id)
-      .order('created_at', { ascending: false });
-
-    if (fdData) {
-      // Also fetch patient profiles for these families
-      const familyIds = fdData.map(fd => fd.family_id);
-      if (familyIds.length > 0) {
-        const { data: profiles } = await supabase
-          .from('patient_profiles')
-          .select('*')
-          .in('family_id', familyIds);
-          
-        const enriched = fdData.map(fd => ({
-          ...fd,
-          patients: profiles?.filter(p => p.family_id === fd.family_id) || []
-        }));
-        setConnections(enriched);
-      } else {
-        setConnections(fdData);
-      }
+    const res = await getPatientConnections();
+    if (res.success) {
+      setConnections(res.connections || []);
     }
     setLoading(false);
   };
 
   const handleUpdateStatus = async (connectionId: string, newStatus: 'active' | 'inactive') => {
-    await supabase.from('family_doctors').update({ status: newStatus }).eq('id', connectionId);
-    fetchConnections();
+    const res = await updateConnectionStatus(connectionId, newStatus);
+    if (!res.success) {
+      toast.error('Failed to update status: ' + res.error);
+    } else {
+      toast.success('Connection status updated');
+      fetchConnections();
+    }
   };
 
   const pendingRequests = connections.filter(c => c.status === 'pending');
@@ -166,10 +142,22 @@ export default function DoctorPatientsPage() {
                           <p className="text-xs text-muted-foreground mt-0.5">{patient.age} years old · {patient.gender}</p>
                         </div>
                         <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Button variant="ghost" size="icon-sm" className="h-8 w-8 text-primary" title="View Health Activity">
+                          <Button 
+                            variant="ghost" 
+                            size="icon-sm" 
+                            className="h-8 w-8 text-primary" 
+                            title="View Health Activity"
+                            onClick={() => router.push(`/doctor-dashboard/patients/${patient.id}`)}
+                          >
                             <Activity className="w-4 h-4" />
                           </Button>
-                          <Button variant="ghost" size="icon-sm" className="h-8 w-8" title="Book Appointment">
+                          <Button 
+                            variant="ghost" 
+                            size="icon-sm" 
+                            className="h-8 w-8" 
+                            title="Book Appointment"
+                            onClick={() => router.push(`/doctor-dashboard/appointments?patientId=${patient.id}`)}
+                          >
                             <CalendarDays className="w-4 h-4" />
                           </Button>
                         </div>

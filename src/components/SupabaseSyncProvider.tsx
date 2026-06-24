@@ -15,7 +15,8 @@ import {
   useNotificationStore,
   useDoctorStore,
   useHospitalStore,
-  useVisitStore
+  useVisitStore,
+  useInsuranceStore
 } from '@/lib/store';
 import { createClient } from '@/lib/supabase/client';
 import { subscribeToRealtime } from '@/lib/supabase/realtime';
@@ -34,8 +35,8 @@ export function SupabaseSyncProvider({ children }: { children: React.ReactNode }
         
         const family = useFamilyStore.getState().family;
         
-        // If they have no family and aren't already on the onboarding page, redirect them
-        if (!family && !window.location.pathname.includes('/onboarding')) {
+        // If they have no family and aren't already on the onboarding page, doctor dashboard, or admin portal, redirect them
+        if (!family && !window.location.pathname.includes('/onboarding') && !window.location.pathname.includes('/doctor-dashboard') && !window.location.pathname.startsWith('/admin')) {
           window.location.href = '/onboarding';
           return;
         }
@@ -55,6 +56,7 @@ export function SupabaseSyncProvider({ children }: { children: React.ReactNode }
           useDoctorStore.getState().initialize(),
           useHospitalStore.getState().initialize(),
           useVisitStore.getState().initialize(),
+          useInsuranceStore.getState().initialize(),
         ]);
 
         // Subscribe to Supabase Realtime for live updates

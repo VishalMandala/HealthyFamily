@@ -14,12 +14,14 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useProfileStore, useFamilyStore, useMedicationStore, useAppointmentStore } from '@/lib/store';
-import { cn } from '@/lib/utils';
+import { cn, formatProfileName } from '@/lib/utils';
 import { differenceInYears } from 'date-fns';
 
 const avatarColors = ['#171717', '#2563EB', '#059669', '#D97706', '#7C3AED', '#DB2777'];
+import { useRouter } from 'next/navigation';
 
 export default function ProfilesPage() {
+  const router = useRouter();
   const { profiles, addProfile } = useProfileStore();
   const { family } = useFamilyStore();
   const { getMedicationsForProfile } = useMedicationStore();
@@ -29,18 +31,21 @@ export default function ProfilesPage() {
   const [showInvite, setShowInvite] = useState(false);
   const [hasConsent, setHasConsent] = useState(false);
   const [newProfile, setNewProfile] = useState({
-    name: '',
+    firstName: '',
+    lastName: '',
+    middleName: '',
     dateOfBirth: '',
     gender: 'other',
     bloodGroup: 'O+',
+    phone: '',
   });
 
   useEffect(() => { setMounted(true); }, []);
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newProfile.name || !newProfile.dateOfBirth) return;
-    if (!hasConsent) return;
+    if (!newProfile.firstName || !newProfile.lastName || !newProfile.dateOfBirth) return;
+    if (profiles.length > 0 && !hasConsent) return;
 
     const age = differenceInYears(new Date(), new Date(newProfile.dateOfBirth));
     if (age >= 18) {
@@ -63,7 +68,10 @@ export default function ProfilesPage() {
     }
     
     await addProfile({
-      name: newProfile.name,
+      firstName: newProfile.firstName || '',
+      lastName: newProfile.lastName || '',
+      middleName: newProfile.middleName || '',
+      phone: newProfile.phone || '',
       dateOfBirth: newProfile.dateOfBirth,
       gender: newProfile.gender as any,
       bloodGroup: newProfile.bloodGroup as any,
@@ -75,7 +83,7 @@ export default function ProfilesPage() {
       emergencyContacts: [],
     });
 
-    setNewProfile({ name: '', dateOfBirth: '', gender: 'other', bloodGroup: 'O+' });
+    setNewProfile({ firstName: '', lastName: '', middleName: '', dateOfBirth: '', gender: 'other', bloodGroup: 'O+', phone: '' });
     setHasConsent(false);
   };
 
@@ -202,15 +210,35 @@ export default function ProfilesPage() {
                 <form onSubmit={handleAddSubmit} className="space-y-4">
                   <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-medium text-foreground">Full Name</label>
+                      <label className="text-xs font-medium text-foreground">First Name</label>
                       <Input 
-                        placeholder="John Doe" 
-                        value={newProfile.name}
-                        onChange={e => setNewProfile({...newProfile, name: e.target.value})}
+                        placeholder="John" 
+                        value={newProfile.firstName}
+                        onChange={e => setNewProfile({...newProfile, firstName: e.target.value})}
                         required
                         className="h-8 text-sm"
                       />
                     </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-foreground">Last Name</label>
+                      <Input 
+                        placeholder="Doe" 
+                        value={newProfile.lastName}
+                        onChange={e => setNewProfile({...newProfile, lastName: e.target.value})}
+                        required
+                        className="h-8 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-foreground">Middle Name</label>
+                      <Input 
+                        placeholder="Optional" 
+                        value={newProfile.middleName}
+                        onChange={e => setNewProfile({...newProfile, middleName: e.target.value})}
+                        className="h-8 text-sm"
+                      />
+                    </div>
+
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-foreground">Date of Birth</label>
                       <Input 
@@ -225,7 +253,7 @@ export default function ProfilesPage() {
                       <label className="text-xs font-medium text-foreground">Gender</label>
                       <Select 
                         value={newProfile.gender}
-                        onValueChange={val => setNewProfile({...newProfile, gender: val})}
+                        onValueChange={val => setNewProfile({...newProfile, gender: val || 'other'})}
                       >
                         <SelectTrigger className="h-8 text-sm">
                           <SelectValue placeholder="Select gender" />
@@ -238,10 +266,19 @@ export default function ProfilesPage() {
                       </Select>
                     </div>
                     <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-foreground">Phone Number</label>
+                      <Input 
+                        placeholder="+91..." 
+                        value={newProfile.phone}
+                        onChange={e => setNewProfile({...newProfile, phone: e.target.value})}
+                        className="h-8 text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
                       <label className="text-xs font-medium text-foreground">Blood Group</label>
                       <Select 
                         value={newProfile.bloodGroup}
-                        onValueChange={val => setNewProfile({...newProfile, bloodGroup: val})}
+                        onValueChange={val => setNewProfile({...newProfile, bloodGroup: val || 'O+'})}
                       >
                         <SelectTrigger className="h-8 text-sm">
                           <SelectValue placeholder="Select blood group" />
@@ -289,12 +326,16 @@ export default function ProfilesPage() {
           const age = differenceInYears(new Date(), new Date(profile.dateOfBirth));
           const meds = getMedicationsForProfile(profile.id);
           const apts = getAppointmentsForProfile(profile.id).filter(a => a.status === 'upcoming');
-          const initials = profile.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+          const initials = formatProfileName(profile).split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
           const color = avatarColors[idx % avatarColors.length];
           const activeConditions = profile.conditions.filter(c => c.status === 'active');
 
           return (
-            <Card key={profile.id} className="group relative border border-border/50 bg-card hover:border-border/80 transition-all duration-200 shadow-sm hover:shadow-md flex flex-col rounded-lg">
+            <Card 
+              key={profile.id} 
+              onClick={() => router.push(`/profiles/${profile.id}`)}
+              className="group relative border border-border/50 bg-card hover:border-border/80 transition-all duration-200 shadow-sm hover:shadow-md flex flex-col rounded-lg h-full cursor-pointer"
+            >
               <div className="p-4 flex-1">
                 {/* Header: Avatar, Info, Actions */}
                 <div className="flex items-start justify-between">
@@ -305,7 +346,7 @@ export default function ProfilesPage() {
                       </AvatarFallback>
                     </Avatar>
                     <div>
-                      <h3 className="text-sm font-semibold text-foreground leading-none">{profile.name}</h3>
+                      <h3 className="text-sm font-semibold text-foreground leading-none">{formatProfileName(profile)}</h3>
                       <div className="flex items-center gap-1.5 mt-1.5 text-[11px] text-muted-foreground font-medium">
                         <span>{age} yrs</span>
                         <span className="w-[3px] h-[3px] rounded-full bg-border" />
@@ -363,9 +404,9 @@ export default function ProfilesPage() {
                     <span>{apts.length} Appts</span>
                   </Link>
                 </div>
-                <Link href={`/profiles/${profile.id}`} className="text-[11px] font-medium text-primary hover:underline">
+                <div className="text-[11px] font-medium text-primary hover:underline">
                   View full
-                </Link>
+                </div>
               </div>
             </Card>
           );

@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useAppointmentStore, useProfileStore } from '@/lib/store';
 import { APPOINTMENT_TYPES } from '@/lib/constants';
-import { cn } from '@/lib/utils';
+import { cn, formatProfileName } from '@/lib/utils';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isToday, isSameMonth, addMonths, subMonths, startOfWeek, endOfWeek } from 'date-fns';
 import { AddAppointmentDialog } from '@/components/appointments/AddAppointmentDialog';
 
@@ -181,12 +181,12 @@ export default function AppointmentsPage() {
                             className="text-[10px] font-semibold text-white"
                             style={{ backgroundColor: avatarColors[profileIdx % avatarColors.length] }}
                           >
-                            {profile?.name.split(' ').map(n => n[0]).join('') || '?'}
+                            {profile ? formatProfileName(profile).split(' ').map((n: string) => n[0]).join('') : '?'}
                           </AvatarFallback>
                         </Avatar>
                         <div className="flex-1 min-w-0">
                           <h4 className="text-sm font-medium text-foreground">{apt.title}</h4>
-                          <p className="text-xs text-muted-foreground mt-0.5">{profile?.name}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{profile ? formatProfileName(profile) : ''}</p>
 
                           <div className="space-y-1.5 mt-3">
                             <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -220,7 +220,7 @@ export default function AppointmentsPage() {
                             </Badge>
                             
                             <a 
-                              href={createGoogleCalendarUrl(apt, profile?.name)} 
+                              href={createGoogleCalendarUrl(apt, profile ? formatProfileName(profile) : 'Family Member')} 
                               target="_blank" 
                               rel="noopener noreferrer"
                               className="flex items-center gap-1.5 text-[10px] font-medium text-blue-600 dark:text-blue-400 hover:text-blue-800 transition-colors bg-blue-50 dark:bg-blue-950/30 px-2 py-1 rounded-md"

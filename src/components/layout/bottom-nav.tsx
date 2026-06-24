@@ -3,14 +3,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  LayoutDashboard, Pill, CalendarDays, FolderHeart, Menu,
+  LayoutDashboard, Pill, Video, FolderHeart, Menu,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const bottomNavItems = [
   { href: '/dashboard', label: 'Home', icon: LayoutDashboard },
   { href: '/medications', label: 'Meds', icon: Pill },
-  { href: '/appointments', label: 'Calendar', icon: CalendarDays },
+  { href: '/telemedicine', label: 'Consult', icon: Video },
   { href: '/vault', label: 'Vault', icon: FolderHeart },
   { href: '/more', label: 'More', icon: Menu },
 ];

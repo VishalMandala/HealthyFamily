@@ -16,6 +16,14 @@ import {
   DialogTrigger,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { toast } from 'sonner';
+import { 
+  getDoctorHospitals, 
+  linkHospital, 
+  unlinkHospital, 
+  setPrimaryHospital, 
+  createAndLinkHospital 
+} from '@/app/actions/doctorDashboard';
 
 export default function HospitalsPage() {
   const [hospitals, setHospitals] = useState<any[]>([]);
@@ -23,6 +31,8 @@ export default function HospitalsPage() {
   const [loading, setLoading] = useState(true);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [doctorId, setDoctorId] = useState<string | null>(null);
+  const [doctorFamilyId, setDoctorFamilyId] = useState<string | null>(null);
   
   const [formData, setFormData] = useState({
     name: '',
@@ -41,94 +51,71 @@ export default function HospitalsPage() {
 
   const fetchData = async () => {
     setLoading(true);
-    const { data: authData } = await supabase.auth.getUser();
-    if (!authData.user) return;
-
-    // Fetch all hospitals
-    const { data: allHospitals } = await supabase.from('hospitals').select('*').order('name');
-    if (allHospitals) setHospitals(allHospitals);
-
-    // Fetch doctor's linked hospitals
-    const { data: linked } = await supabase
-      .from('doctor_hospitals')
-      .select('*, hospitals(*)')
-      .eq('doctor_id', authData.user.id);
-      
-    if (linked) setDoctorHospitals(linked);
+    const res = await getDoctorHospitals();
     
+    if (res.success) {
+      setHospitals(res.hospitals || []);
+      setDoctorHospitals(res.doctorHospitals || []);
+      setDoctorFamilyId(res.doctorFamilyId || null);
+      // We don't need doctorId specifically if we use the server action for operations, 
+      // but keeping it if needed for UI logic.
+      setDoctorId('loaded'); 
+    }
     setLoading(false);
   };
 
   const handleLinkHospital = async (hospitalId: string) => {
-    const { data: authData } = await supabase.auth.getUser();
-    if (!authData.user) return;
+    const isFirst = doctorHospitals.length === 0;
+    const res = await linkHospital(hospitalId, isFirst);
 
-    const { error } = await supabase.from('doctor_hospitals').insert({
-      doctor_id: authData.user.id,
-      hospital_id: hospitalId,
-      is_primary: doctorHospitals.length === 0 // Make primary if it's the first one
-    });
-
-    if (!error) {
+    if (res.success) {
+      toast.success('Facility linked successfully!');
       fetchData();
+    } else {
+      toast.error('Failed to link facility: ' + res.error);
     }
   };
 
   const handleCreateHospital = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!doctorFamilyId) {
+      toast.error('Doctor profile is missing family ID.');
+      return;
+    }
     setAdding(true);
-    const { data: authData } = await supabase.auth.getUser();
-    if (!authData.user) return;
 
-    // 1. Create hospital
-    const { data: newHospital, error: hospitalError } = await supabase
-      .from('hospitals')
-      .insert({
-        name: formData.name,
-        address: formData.address,
-        city: formData.city,
-        state: formData.state,
-        zip_code: formData.zip_code,
-        phone_number: formData.phone_number
-      })
-      .select()
-      .single();
+    const isFirst = doctorHospitals.length === 0;
+    const res = await createAndLinkHospital(formData, doctorFamilyId, isFirst);
 
-    if (!hospitalError && newHospital) {
-      // 2. Link it
-      await supabase.from('doctor_hospitals').insert({
-        doctor_id: authData.user.id,
-        hospital_id: newHospital.id,
-        is_primary: doctorHospitals.length === 0
-      });
-      
+    if (res.success) {
+      toast.success('Facility created and linked successfully!');
       setShowAddDialog(false);
       setFormData({ name: '', address: '', city: '', state: '', zip_code: '', phone_number: '' });
       fetchData();
+    } else {
+      toast.error('Failed to create facility: ' + res.error);
     }
     setAdding(false);
   };
 
   const handleSetPrimary = async (linkId: string) => {
-    const { data: authData } = await supabase.auth.getUser();
-    if (!authData.user) return;
-
-    // Reset all to false
-    await supabase.from('doctor_hospitals')
-      .update({ is_primary: false })
-      .eq('doctor_id', authData.user.id);
-      
-    // Set new primary
-    await supabase.from('doctor_hospitals')
-      .update({ is_primary: true })
-      .eq('id', linkId);
-
-    fetchData();
+    const res = await setPrimaryHospital(linkId);
+    if (res.success) {
+      toast.success('Primary facility updated');
+      fetchData();
+    } else {
+      toast.error('Failed to update primary facility');
+    }
   };
 
   const handleRemoveLink = async (linkId: string) => {
-    await supabase.from('doctor_hospitals').delete().eq('id', linkId);
-    fetchData();
+    const res = await unlinkHospital(linkId);
+    if (res.success) {
+      toast.success('Facility unlinked');
+      fetchData();
+    } else {
+      toast.error('Failed to unlink facility');
+    }
   };
 
   const linkedHospitalIds = doctorHospitals.map(dh => dh.hospital_id);

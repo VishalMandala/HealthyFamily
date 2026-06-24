@@ -434,3 +434,7 @@
     min-height: 44px;
   }
 }
+/* Ensure Google Maps Autocomplete appears above Shadcn Cards */
+.pac-container {
+  z-index: 99999 !important;
+}

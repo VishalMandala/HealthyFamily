@@ -3,10 +3,11 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { X, Plus, Activity } from 'lucide-react';
+import { X, Plus, Activity, User } from 'lucide-react';
 import { useProfileStore } from '@/lib/store';
 import { PatientProfile, Allergy, MedicalCondition } from '@/lib/types';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface ProfileEditorProps {
   profile: PatientProfile;
@@ -20,9 +21,54 @@ export function ProfileEditor({ profile, open, onClose }: ProfileEditorProps) {
   const [bloodGroup, setBloodGroup] = useState(profile.bloodGroup);
   const [allergies, setAllergies] = useState<Allergy[]>(profile.allergies || []);
   const [conditions, setConditions] = useState<MedicalCondition[]>(profile.conditions || []);
+  const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl || '');
+  
+  const [firstName, setFirstName] = useState(profile.firstName || '');
+  const [middleName, setMiddleName] = useState(profile.middleName || '');
+  const [lastName, setLastName] = useState(profile.lastName || '');
+  const [phone, setPhone] = useState(profile.phone || '');
   
   const [newAllergy, setNewAllergy] = useState('');
   const [newCondition, setNewCondition] = useState('');
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const img = new window.Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const MAX_SIZE = 256;
+          let width = img.width;
+          let height = img.height;
+          
+          if (width > height) {
+            if (width > MAX_SIZE) {
+              height *= MAX_SIZE / width;
+              width = MAX_SIZE;
+            }
+          } else {
+            if (height > MAX_SIZE) {
+              width *= MAX_SIZE / height;
+              height = MAX_SIZE;
+            }
+          }
+          
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            const compressedBase64 = canvas.toDataURL('image/jpeg', 0.8);
+            setAvatarUrl(compressedBase64);
+          }
+        };
+        img.src = reader.result as string;
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   const handleAddAllergy = () => {
     if (!newAllergy.trim()) return;
@@ -46,9 +92,14 @@ export function ProfileEditor({ profile, open, onClose }: ProfileEditorProps) {
 
   const handleSave = async () => {
     await updateProfile(profile.id, {
+      firstName,
+      middleName,
+      lastName,
+      phone,
       bloodGroup,
       allergies,
-      conditions
+      conditions,
+      avatarUrl
     });
     onClose();
   };
@@ -65,8 +116,8 @@ export function ProfileEditor({ profile, open, onClose }: ProfileEditorProps) {
       >
         <div className="flex items-center justify-between p-4 border-b border-border">
           <h2 className="text-lg font-semibold flex items-center">
-            <Activity className="w-5 h-5 mr-2 text-primary" />
-            Edit Emergency Info
+            <User className="w-5 h-5 mr-2 text-primary" />
+            Edit Profile
           </h2>
           <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
             <X className="w-4 h-4" />
@@ -74,18 +125,64 @@ export function ProfileEditor({ profile, open, onClose }: ProfileEditorProps) {
         </div>
         
         <div className="p-6 overflow-y-auto space-y-6">
+          {/* Profile Photo */}
+          <div className="space-y-3">
+            <label className="text-sm font-medium">Profile Photo</label>
+            <div className="flex items-center gap-4">
+              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border border-border bg-muted flex items-center justify-center">
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt="Avatar Preview" className="h-full w-full object-cover" />
+                ) : (
+                  <User className="h-8 w-8 text-muted-foreground" />
+                )}
+              </div>
+              <div className="flex-1">
+                <Input 
+                  type="file" 
+                  accept="image/*" 
+                  onChange={handleImageUpload}
+                  className="cursor-pointer file:cursor-pointer file:border-0 file:bg-transparent file:text-sm file:font-medium"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Upload a square image for best results.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Basic Info */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">First Name</label>
+              <Input value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="First Name" />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Middle Name</label>
+              <Input value={middleName} onChange={e => setMiddleName(e.target.value)} placeholder="Middle Name (Optional)" />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Last Name</label>
+              <Input value={lastName} onChange={e => setLastName(e.target.value)} placeholder="Last Name" />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Phone Number</label>
+              <Input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+91 98765 43210" />
+            </div>
+          </div>
+
           {/* Blood Group */}
           <div className="space-y-2">
             <label className="text-sm font-medium">Blood Group</label>
-            <select 
-              className="w-full h-10 text-sm bg-background border border-input rounded-md px-3 focus:ring-1 focus:ring-ring focus:outline-none"
-              value={bloodGroup}
-              onChange={(e) => setBloodGroup(e.target.value as any)}
-            >
-              {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-', 'unknown'].map(bg => (
-                <option key={bg} value={bg}>{bg}</option>
-              ))}
-            </select>
+            <Select value={bloodGroup} onValueChange={(val) => setBloodGroup(val as any)}>
+              <SelectTrigger className="w-full h-10">
+                <SelectValue placeholder="Select Blood Group" />
+              </SelectTrigger>
+              <SelectContent>
+                {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-', 'unknown'].map(bg => (
+                  <SelectItem key={bg} value={bg}>{bg}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Allergies */}

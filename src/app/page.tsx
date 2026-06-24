@@ -12,6 +12,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { AnimatedFamilyHero } from '@/components/home/AnimatedFamilyHero';
+import { AvatarCarousel } from '@/components/home/AvatarCarousel';
+import { VaccinationCarousel } from '@/components/home/VaccinationCarousel';
+import { FeaturesCarousel } from '@/components/home/FeaturesCarousel';
 
 const features = [
   {
@@ -142,27 +145,23 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Hero Image */}
-          <div className="mt-16 max-w-5xl mx-auto">
-            <div className="relative rounded-2xl overflow-hidden shadow-2xl border border-border bg-card">
-              <div className="aspect-[16/9] w-full relative">
-                <Image
-                  src="/images/landing-hero.png"
-                  alt="HealthyFamily Dashboard"
-                  fill
-                  className="object-cover"
-                  priority
-                />
-              </div>
-              <div className="absolute inset-0 ring-1 ring-inset ring-black/10 rounded-2xl" />
-            </div>
-          </div>
+
         </div>
 
         {/* Gradient orbs */}
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-[#14B8A6]/5 rounded-full blur-3xl pointer-events-none" />
       </main>
+
+      {/* The HealthyFamily Journey Carousel */}
+      <AvatarCarousel />
+
+      {/* Vaccination Carousel */}
+      <VaccinationCarousel />
+
+      {/* Core Features Carousel */}
+      <FeaturesCarousel />
+
       {/* Problem → Solution */}
       <section className="py-20 bg-muted/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -242,6 +241,14 @@ export default function LandingPage() {
               Open HealthyFamily <ArrowRight className="w-5 h-5" />
             </Button>
           </Link>
+          <div className="mt-6 pt-4">
+            <p className="text-sm text-muted-foreground mb-3">Are you a healthcare provider?</p>
+            <Link href="/doctor/login">
+              <Button variant="outline" size="sm" className="gap-2 rounded-lg">
+                Provider Login
+              </Button>
+            </Link>
+          </div>
         </div>
       </section>
 

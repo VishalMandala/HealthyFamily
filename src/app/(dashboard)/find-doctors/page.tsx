@@ -23,9 +23,27 @@ export default function FindDoctorsPage() {
   const [showMap, setShowMap] = useState(false);
   const [bookingDoctor, setBookingDoctor] = useState<any>(null);
   const [bookingSuccess, setBookingSuccess] = useState<string | null>(null);
+  const [locatedDoctor, setLocatedDoctor] = useState<any>(null);
+  const [userLocation, setUserLocation] = useState<{lat: number, lng: number} | null>(null);
 
-  const { family } = useFamilyStore();
-  const supabase = createClient();
+  const requestLocation = () => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setUserLocation({
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          });
+        },
+        (error) => {
+          console.error("Error getting location", error);
+          alert("Unable to retrieve your location. Please check your browser permissions.");
+        }
+      );
+    } else {
+      alert("Geolocation is not supported by this browser.");
+    }
+  };
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -52,6 +70,7 @@ export default function FindDoctorsPage() {
       }));
 
       // 2. Fetch Unregistered Doctors from Google Places
+      // Pass the userLocation to google places search if available, but for now we just use it for the map center
       const googleDoctors = await searchGooglePlaces(query);
 
       // 3. Merge them (Registered first)
@@ -68,14 +87,15 @@ export default function FindDoctorsPage() {
     fetchDoctors(searchQuery);
   };
 
-  const filteredDoctors = doctors.filter(d => 
-    !searchQuery || 
-    d.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    d.specialization?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    d.city?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredDoctors = doctors.filter(doc => {
+    if (!debouncedQuery) return true;
+    const lowerQ = debouncedQuery.toLowerCase();
+    return doc.name.toLowerCase().includes(lowerQ) || 
+           doc.specialization?.toLowerCase().includes(lowerQ) ||
+           doc.city?.toLowerCase().includes(lowerQ);
+  });
 
-  const mappableDoctors = filteredDoctors.filter((d) => d.latitude && d.longitude);
+  const mappableDoctors = filteredDoctors.filter((d: any) => d.latitude && d.longitude);
 
   return (
     <div className="flex flex-col lg:flex-row gap-6 animate-fade-in lg:h-[calc(100vh-100px)] lg:overflow-hidden pb-12 lg:pb-0">
@@ -102,14 +122,24 @@ export default function FindDoctorsPage() {
             </Button>
           </div>
 
-          <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-            <Input
-              placeholder="Search by name, specialty, or city..."
-              className="pl-12 h-14 rounded-2xl bg-card shadow-healthcare-sm border-border/50 text-base focus-visible:ring-primary/50"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
+          <div className="relative flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+              <Input
+                placeholder="Search by name, specialty, or city..."
+                className="pl-12 h-14 rounded-2xl bg-card shadow-healthcare-sm border-border/50 text-base focus-visible:ring-primary/50"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+            <Button 
+              variant="outline" 
+              className={`h-14 px-4 rounded-2xl shrink-0 border-border/50 shadow-sm ${userLocation ? 'bg-primary/10 text-primary border-primary/20' : ''}`}
+              title="Use my location"
+              onClick={requestLocation}
+            >
+              <MapPin className="w-5 h-5" />
+            </Button>
           </div>
         </div>
 
@@ -127,7 +157,7 @@ export default function FindDoctorsPage() {
                 const isBooked = bookingSuccess === doctor.id;
 
                 return (
-                  <Card key={doctor.id} className="card-healthcare group flex hover:shadow-lg transition-all relative overflow-hidden border-border/50">
+                  <Card key={doctor.id} className={`card-healthcare group flex hover:shadow-lg transition-all relative overflow-hidden border-border/50 cursor-pointer ${locatedDoctor?.id === doctor.id ? 'ring-2 ring-primary' : ''}`} onClick={() => setLocatedDoctor(doctor)}>
                     <CardContent className="p-4 flex flex-col sm:flex-row gap-4 w-full">
                       {/* Left: Avatar */}
                       <div className={`w-14 h-14 rounded-xl flex items-center justify-center text-white font-bold text-xl shrink-0 ${doctor.isRegistered ? 'bg-gradient-primary shadow-glow-blue' : 'bg-muted-foreground/20 text-muted-foreground shadow-sm'}`}>
@@ -164,22 +194,36 @@ export default function FindDoctorsPage() {
                         )}
 
                         {/* Actions */}
-                        <div className="mt-4 flex flex-wrap items-center gap-3">
+                        <div className="mt-4 flex flex-wrap items-center gap-2">
                           {doctor.isRegistered ? (
                             isBooked ? (
-                              <Button size="sm" variant="secondary" className="w-full sm:w-auto gap-2 bg-[#22C55E]/10 text-[#22C55E] hover:bg-[#22C55E]/20">
+                              <Button size="sm" variant="secondary" className="flex-1 sm:flex-none gap-2 bg-[#22C55E]/10 text-[#22C55E] hover:bg-[#22C55E]/20" onClick={(e) => e.stopPropagation()}>
                                 <CheckCircle2 className="w-4 h-4" /> Booked
                               </Button>
                             ) : (
-                              <Button size="sm" className="w-full sm:w-auto gap-2 shadow-glow-blue" onClick={() => setBookingDoctor(doctor)}>
+                              <Button size="sm" className="flex-1 sm:flex-none gap-2 shadow-glow-blue" onClick={(e) => { e.stopPropagation(); setBookingDoctor(doctor); }}>
                                 <CalendarPlus className="w-4 h-4" /> Book Appt
                               </Button>
                             )
                           ) : (
-                            <Button size="sm" variant="outline" className="w-full sm:w-auto gap-2" onClick={() => doctor.phone ? window.open(`tel:${doctor.phone}`) : alert('Invitation Sent!')}>
+                            <Button size="sm" variant="outline" className="flex-1 sm:flex-none gap-2" onClick={(e) => { e.stopPropagation(); doctor.phone ? window.open(`tel:${doctor.phone}`) : alert('Invitation Sent!'); }}>
                               {doctor.phone ? 'Call Clinic' : 'Invite'}
                             </Button>
                           )}
+                          <Button 
+                            size="sm" 
+                            variant="secondary" 
+                            className="flex-1 sm:flex-none gap-2" 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const dest = (doctor.latitude && doctor.longitude) 
+                                ? `${doctor.latitude},${doctor.longitude}`
+                                : encodeURIComponent(doctor.address || doctor.name);
+                              window.open(`https://www.google.com/maps/dir/?api=1&destination=${dest}`, '_blank');
+                            }}
+                          >
+                            <MapPin className="w-4 h-4" /> Directions
+                          </Button>
                         </div>
                       </div>
                     </CardContent>
@@ -203,9 +247,11 @@ export default function FindDoctorsPage() {
 
       {/* Right Column: Map */}
       <div className={`flex-1 rounded-3xl overflow-hidden border border-border/50 shadow-xl bg-card relative ${showMap ? 'block h-[400px] lg:h-auto' : 'hidden'} lg:block`}>
-        {mappableDoctors.length > 0 ? (
+        {mappableDoctors.length > 0 || userLocation ? (
           <DoctorMap
             doctors={mappableDoctors}
+            locatedDoctor={locatedDoctor}
+            userLocation={userLocation}
             onDoctorClick={(d) => setBookingDoctor(d)}
             height="100%"
           />

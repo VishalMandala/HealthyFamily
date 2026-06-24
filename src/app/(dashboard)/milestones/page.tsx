@@ -12,6 +12,7 @@ import { differenceInMonths } from 'date-fns';
 import { PEDIATRIC_MILESTONES, MILESTONE_CATEGORIES } from '@/lib/constants/pediatric-milestones';
 import { toast } from 'sonner';
 import Image from 'next/image';
+import { formatProfileName } from '@/lib/utils';
 
 export default function MilestonesPage() {
   const { profiles } = useProfileStore();
@@ -129,7 +130,7 @@ export default function MilestonesPage() {
                     onClick={() => setSelectedProfileId(p.id)}
                   >
                     <User className="w-3.5 h-3.5" />
-                    {p.name} ({years}y {remMonths}m)
+                    {formatProfileName(p)} ({years}y {remMonths}m)
                   </Button>
                 );
               })}

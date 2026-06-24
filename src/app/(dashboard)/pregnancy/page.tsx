@@ -22,7 +22,7 @@ import {
   PREGNANCY_BABY_STAGES,
   PREGNANCY_QUIZ
 } from '@/lib/constants';
-import { cn } from '@/lib/utils';
+import { cn, formatProfileName } from '@/lib/utils';
 import { format } from 'date-fns';
 
 type TabType = 'overview' | 'baby-growth' | 'medical' | 'nutrition' | 'education' | 'quiz';
@@ -141,7 +141,7 @@ export default function PregnancyPage() {
             Week {currentWeek}
           </h2>
           <p className="text-lg text-[#9D174D] mt-1">
-            {profile?.name || 'Mom'}&apos;s journey
+            {profile ? formatProfileName(profile) : 'Mom'}&apos;s journey
           </p>
           <p className="text-sm text-[#BE185D] mt-3 font-medium">
             🎉 {daysRemaining} days to go! Due {format(new Date(pregnancy.dueDate), 'MMMM d, yyyy')}

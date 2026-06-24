@@ -13,6 +13,7 @@ import { usePrescriptionStore, useProfileStore, useMedicationStore, useActivityS
 import { AI_DISCLAIMER } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { formatProfileName } from '@/lib/utils';
 
 export default function PrescriptionsPage() {
   const { analyses, analyzeAndAddPrescription } = usePrescriptionStore();
@@ -68,7 +69,8 @@ export default function PrescriptionsPage() {
           await analyzeAndAddPrescription(imageUrl, base64String, file.type, selectedProfileId);
           
           // Dispatch Activity
-          const profileName = profiles.find(p => p.id === selectedProfileId)?.name || 'Family member';
+          const p = profiles.find(p => p.id === selectedProfileId);
+          const profileName = p ? formatProfileName(p) : 'Family member';
           useActivityStore.getState().addActivity({
             id: crypto.randomUUID(),
             familyId: '',
@@ -142,7 +144,7 @@ export default function PrescriptionsPage() {
                       : "bg-background border border-border text-muted-foreground hover:border-primary/50"
                   )}
                 >
-                  {p.name}
+                  {formatProfileName(p)}
                 </button>
               ))}
             </div>
@@ -257,7 +259,7 @@ export default function PrescriptionsPage() {
                         {analysis.doctorName ? `Dr. ${analysis.doctorName.replace('Dr. ', '')}` : 'Prescription'}
                       </h4>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        {profile?.name} · {format(new Date(analysis.date), 'MMM d, yyyy')}
+                        {profile ? formatProfileName(profile) : 'Unknown'} · {format(new Date(analysis.date), 'MMM d, yyyy')}
                       </p>
                     </div>
                     <Badge variant="secondary" className="text-[10px] bg-primary/10 text-primary">

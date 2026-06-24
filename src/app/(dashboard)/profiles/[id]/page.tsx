@@ -15,6 +15,10 @@ import { Badge } from '@/components/ui/badge';
 import { differenceInYears } from 'date-fns';
 import { ProfileEditor } from '@/components/profile/ProfileEditor';
 import { Loader2 } from 'lucide-react';
+import { AbhaDigitalCard } from '@/components/profiles/AbhaDigitalCard';
+import { AbhaOnboardingCarousel } from '@/components/profiles/AbhaOnboardingCarousel';
+import { HealthyFamilyIDCard } from '@/components/profiles/HealthyFamilyIDCard';
+import { formatProfileName } from '@/lib/utils';
 
 export default function ProfileDashboardPage() {
   const params = useParams();
@@ -24,7 +28,6 @@ export default function ProfileDashboardPage() {
   const { profiles } = useProfileStore();
   const { getMedicationsForProfile, getLogsForProfileAndDate, logMedication } = useMedicationStore();
   const { getAppointmentsForProfile } = useAppointmentStore();
-  const { getRole } = useFamilyStore();
   const { addMedication } = useMedicationStore();
   
   const [mounted, setMounted] = useState(false);
@@ -34,11 +37,18 @@ export default function ProfileDashboardPage() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [aiError, setAiError] = useState('');
   
+  // ABHA State
+  const [abhaNumber, setAbhaNumber] = useState('');
+  const [otp, setOtp] = useState('');
+  const [abhaStep, setAbhaStep] = useState<'initial' | 'otp' | 'success'>('initial');
+  const [isLinking, setIsLinking] = useState(false);
+  const [showAbhaInput, setShowAbhaInput] = useState(false);
+  
   useEffect(() => { setMounted(true); }, []);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || !profile) return;
 
     setIsAnalyzing(true);
     setAiError('');
@@ -87,6 +97,42 @@ export default function ProfileDashboardPage() {
   
   const profile = profiles.find(p => p.id === id);
   
+  const handleSendOtp = async () => {
+    setIsLinking(true);
+    try {
+      const res = await fetch('/api/abha/send-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ abha_number: abhaNumber })
+      });
+      if (!res.ok) throw new Error('Failed to send OTP');
+      setAbhaStep('otp');
+    } catch (e) {
+      alert('Error sending OTP');
+    } finally {
+      setIsLinking(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    setIsLinking(true);
+    try {
+      const res = await fetch('/api/abha/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ otp, profileId: profile?.id, abhaNumber })
+      });
+      if (!res.ok) throw new Error('Failed to verify OTP');
+      setAbhaStep('success');
+      // Hard refresh to reload profile from DB
+      window.location.reload();
+    } catch (e) {
+      alert('Error verifying OTP');
+    } finally {
+      setIsLinking(false);
+    }
+  };
+  
   if (!mounted) return null;
   
   if (!profile) {
@@ -111,6 +157,34 @@ export default function ProfileDashboardPage() {
   const pendingMedsCount = meds.length - todayLogs.filter(l => l.status === 'taken' || l.status === 'skipped').length;
   const takenMedsCount = todayLogs.filter(l => l.status === 'taken').length;
 
+  const handleExport = () => {
+    try {
+      const data = {
+        profile,
+        medications: meds,
+        appointments: apts,
+        conditions: profile.conditions,
+        allergies: profile.allergies
+      };
+      
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = `${formatProfileName(profile).replace(/\s+/g, '_')}_Health_Summary.json`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+      }, 100);
+    } catch (e) {
+      console.error("Export failed", e);
+      alert("Failed to export health data.");
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto pb-12 space-y-6">
       {/* ── Header ── */}
@@ -121,7 +195,7 @@ export default function ProfileDashboardPage() {
           </Button>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">{profile.name}</h1>
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">{formatProfileName(profile)}</h1>
               <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">
                 {age} yrs
               </Badge>
@@ -130,7 +204,7 @@ export default function ProfileDashboardPage() {
               <span className="capitalize">{profile.gender}</span>
               <span className="w-1 h-1 rounded-full bg-border" />
               <span className="text-red-500 font-medium">Blood: {profile.bloodGroup}</span>
-              {profile.abha_number && (
+              {profile.abhaNumber && (
                 <>
                   <span className="w-1 h-1 rounded-full bg-border" />
                   <span className="text-emerald-600 font-medium flex items-center">
@@ -147,7 +221,7 @@ export default function ProfileDashboardPage() {
             <Share2 className="w-4 h-4 mr-2" />
             Share Records
           </Button>
-          <Button variant="default" size="sm">
+          <Button variant="default" size="sm" onClick={handleExport}>
             <Download className="w-4 h-4 mr-2" />
             Export Health Summary
           </Button>
@@ -159,6 +233,9 @@ export default function ProfileDashboardPage() {
         
         {/* Left Column (Primary Actions & Critical Data) */}
         <div className="md:col-span-8 space-y-6">
+
+          {/* HealthyFamily Digital ID Card */}
+          <HealthyFamilyIDCard profile={profile} />
           
           {/* Today's Medicines */}
           <Card className="border-border/60">
@@ -170,7 +247,7 @@ export default function ProfileDashboardPage() {
                 </CardTitle>
                 <CardDescription>{pendingMedsCount} pending, {takenMedsCount} taken</CardDescription>
               </div>
-              <Button variant="outline" size="sm">
+              <Button variant="outline" size="sm" onClick={() => router.push('/medications')}>
                 <Plus className="w-4 h-4 mr-1" />
                 Add Medication
               </Button>
@@ -269,7 +346,7 @@ export default function ProfileDashboardPage() {
                     )}
                   </Button>
                 </div>
-                <Button variant="outline" disabled={isAnalyzing}>
+                <Button variant="outline" disabled={isAnalyzing} onClick={() => router.push('/medications')}>
                   Type Manually
                 </Button>
               </div>
@@ -351,6 +428,58 @@ export default function ProfileDashboardPage() {
                   <p className="text-sm font-medium">None</p>
                 )}
               </div>
+            </CardContent>
+          </Card>
+
+          {/* ABHA Integration Card */}
+          <Card className="border-emerald-200 bg-emerald-50/30 dark:bg-emerald-950/10 dark:border-emerald-900/50">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center justify-between text-base text-emerald-700 dark:text-emerald-400">
+                <div className="flex items-center">
+                  <ShieldAlert className="w-4 h-4 mr-2" />
+                  ABHA Linkage
+                </div>
+                {profile.isAbhaLinked && <Badge variant="secondary" className="bg-emerald-100 text-emerald-700 border-emerald-200">Active</Badge>}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {profile.isAbhaLinked ? (
+                <AbhaDigitalCard profile={profile} abhaNumber={profile.abhaNumber || '14234567890123'} />
+              ) : (
+                <div className="space-y-3">
+                  {abhaStep === 'initial' && !showAbhaInput ? (
+                    <AbhaOnboardingCarousel onComplete={() => setShowAbhaInput(true)} />
+                  ) : abhaStep === 'initial' && showAbhaInput ? (
+                    <div className="space-y-3">
+                      <p className="text-xs text-muted-foreground">Link your Ayushman Bharat Health Account to automatically sync hospital records to your Vault.</p>
+                      <div className="flex gap-2">
+                        <input 
+                          type="text" 
+                          placeholder="14-digit ABHA ID" 
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          value={abhaNumber}
+                          onChange={(e) => setAbhaNumber(e.target.value)}
+                        />
+                        <Button size="sm" onClick={handleSendOtp} disabled={isLinking || abhaNumber.length < 5}>Link</Button>
+                      </div>
+                    </div>
+                  ) : abhaStep === 'otp' ? (
+                    <div className="space-y-3">
+                      <p className="text-xs text-muted-foreground">Enter the 6-digit OTP sent to your linked mobile number.</p>
+                      <div className="flex gap-2">
+                        <input 
+                          type="text" 
+                          placeholder="6-digit OTP" 
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          value={otp}
+                          onChange={(e) => setOtp(e.target.value)}
+                        />
+                        <Button size="sm" onClick={handleVerifyOtp} disabled={isLinking || otp.length !== 6}>Verify</Button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              )}
             </CardContent>
           </Card>
 

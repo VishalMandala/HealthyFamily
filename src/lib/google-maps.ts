@@ -2,30 +2,30 @@
 // HealthyFamily — Google Maps Utilities
 // ============================================================
 
-import { Loader } from '@googlemaps/js-api-loader';
+import { setOptions, importLibrary as googleImportLibrary } from '@googlemaps/js-api-loader';
 
-let loaderInstance: Loader | null = null;
+let optionsSet = false;
 
-/**
- * Gets or creates a singleton Google Maps API loader.
- */
-function getLoader(): Loader {
-  if (!loaderInstance) {
-    loaderInstance = new Loader({
-      apiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
-      version: 'weekly',
-      libraries: ['places', 'geocoding', 'marker'],
+export function initGoogleMapsLoader() {
+  if (!optionsSet) {
+    setOptions({
+      key: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+      v: 'weekly',
     });
+    optionsSet = true;
   }
-  return loaderInstance;
+}
+
+export async function importGoogleLibrary(libraryName: string) {
+  initGoogleMapsLoader();
+  return googleImportLibrary(libraryName as any);
 }
 
 /**
  * Loads the Google Maps core library. Returns the `google.maps` namespace.
  */
 export async function loadGoogleMaps(): Promise<typeof google.maps> {
-  const loader = getLoader();
-  await (loader as any).importLibrary('maps');
+  await importGoogleLibrary('maps');
   return window.google.maps;
 }
 

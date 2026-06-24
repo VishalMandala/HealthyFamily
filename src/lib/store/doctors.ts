@@ -169,7 +169,7 @@ export const useDoctorStore = create<DoctorState>()((set, get) => ({
       });
       
     if (linkError && linkError.code !== '23505') { // Ignore unique constraint violation
-      console.error('Error linking doctor:', linkError);
+      console.error('Error linking doctor:', JSON.stringify(linkError, null, 2));
       return null;
     }
 

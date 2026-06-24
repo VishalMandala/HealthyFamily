@@ -1,8 +1,11 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { ShieldCheck } from 'lucide-react';
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
+import { AdminSidebar } from '@/components/layout/admin-sidebar';
+import { Header } from '@/components/layout/header';
+import { BottomNav } from '@/components/layout/bottom-nav';
+import { SupabaseSyncProvider } from '@/components/SupabaseSyncProvider';
+import { cn } from '@/lib/utils';
+import { AdminLayoutClient } from './AdminLayoutClient';
 
 export const metadata = {
   title: 'Admin Portal | HealthyFamily',
@@ -14,7 +17,7 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
@@ -22,7 +25,6 @@ export default async function AdminLayout({
   }
 
   // Check if the user is an admin
-  // Since RLS blocks reading others, and we are just reading our own row:
   const { data: userData } = await supabase
     .from('users')
     .select('is_admin')
@@ -35,29 +37,17 @@ export default async function AdminLayout({
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      {/* Admin Navbar */}
-      <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="container flex h-14 items-center justify-between">
-          <div className="flex items-center gap-2 font-bold text-lg text-primary">
-            <ShieldCheck className="w-5 h-5" />
-            HealthyFamily Admin
-          </div>
-          <nav className="flex items-center gap-4">
-            <Link href="/admin">
-              <Button variant="ghost" size="sm">Provider Queue</Button>
-            </Link>
-            <Link href="/">
-              <Button variant="outline" size="sm">Exit to App</Button>
-            </Link>
-          </nav>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="container py-8 max-w-5xl">
-        {children}
-      </main>
-    </div>
+    <SupabaseSyncProvider>
+      <div className="min-h-screen bg-background">
+        <AdminSidebar />
+        <AdminLayoutClient>
+          <Header />
+          <main className="px-6 py-8 lg:px-10 lg:py-10 pb-28 lg:pb-10 max-w-[1400px]">
+            {children}
+          </main>
+        </AdminLayoutClient>
+        <BottomNav />
+      </div>
+    </SupabaseSyncProvider>
   );
 }

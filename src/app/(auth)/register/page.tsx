@@ -56,7 +56,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <Card className="border-border shadow-lg">
+    <Card className="border-border shadow-lg max-w-md mx-auto">
       <CardHeader className="space-y-1 text-center">
         <CardTitle className="text-2xl">Create an account</CardTitle>
         <CardDescription>
@@ -206,6 +206,13 @@ export default function RegisterPage() {
           Already have an account?{' '}
           <Link href="/login" className="text-primary font-medium hover:underline">
             Sign in
+          </Link>
+        </div>
+
+        <div className="text-center text-sm mt-2">
+          Are you a doctor?{' '}
+          <Link href="/doctor/register" className="text-primary font-medium hover:underline">
+            Register as a Doctor
           </Link>
         </div>
       </CardContent>

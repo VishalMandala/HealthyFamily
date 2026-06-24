@@ -93,7 +93,9 @@ export interface Surgery {
 export interface PatientProfile extends Timestamped {
   id: UUID;
   familyId: UUID;
-  name: string;
+  firstName: string;
+  middleName?: string;
+  lastName: string;
   dateOfBirth: string;
   gender: Gender;
   bloodGroup: BloodGroup;
@@ -104,6 +106,9 @@ export interface PatientProfile extends Timestamped {
   surgeries: Surgery[];
   medicalHistory: string[];
   emergencyContacts: EmergencyContact[];
+  abhaNumber?: string;
+  abhaLinkedAt?: string;
+  isAbhaLinked?: boolean;
 }
 
 // ── Health Vault ────────────────────────────────────────────
@@ -160,6 +165,18 @@ export interface MedicationLog {
   profileId: UUID;
   date: string;
   status: 'taken' | 'skipped' | 'pending';
+  loggedAt?: string;
+  notes?: string;
+  timeOfDay?: string;
+}
+
+export interface AdherenceLog {
+  id: UUID;
+  medicationId: UUID;
+  profileId: UUID;
+  date: string;
+  timeOfDay: string;
+  status: AdherenceStatus;
   loggedAt?: string;
   notes?: string;
 }
@@ -704,4 +721,36 @@ export interface FitnessGoals {
   dailyCalories: number;
   dailyActiveMinutes: number;
   sleepHours: number;
+}
+
+// ── Insurance Wallet ────────────────────────────────────────
+
+export type PolicyType = 'individual' | 'family_floater' | 'corporate';
+export type PolicyStatus = 'active' | 'expired' | 'cancelled';
+
+export interface InsuranceCoveredMember {
+  id: UUID;
+  policyId: UUID;
+  profileId: UUID;
+  memberIdStr?: string;
+  createdAt: string;
+}
+
+export interface HealthInsurancePolicy extends Timestamped {
+  id: UUID;
+  familyId: UUID;
+  providerName: string;
+  planName: string;
+  policyNumber: string;
+  groupNumber?: string;
+  type: PolicyType;
+  status: PolicyStatus;
+  coverageAmount: number;
+  utilizedAmount: number;
+  premiumAmount?: number;
+  issueDate?: string;
+  renewalDate: string;
+  primaryMemberId?: UUID;
+  documentUrl?: string;
+  coveredMembers?: InsuranceCoveredMember[];
 }

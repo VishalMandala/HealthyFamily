@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { SCREENING_GUIDELINES, SCREENING_CATEGORIES } from '@/lib/constants/screening-guidelines';
 import { differenceInYears, differenceInMonths } from 'date-fns';
 import Image from 'next/image';
+import { formatProfileName } from '@/lib/utils';
 
 type ScreeningStatus = 'overdue' | 'due_soon' | 'up_to_date' | 'not_applicable';
 
@@ -117,7 +118,7 @@ export default function ScreeningsPage() {
                 onClick={() => setSelectedProfileId(p.id)}
               >
                 <User className="w-3.5 h-3.5" />
-                {p.name} ({age}y, {p.gender})
+                {formatProfileName(p)} ({age}y, {p.gender})
               </Button>
             );
           })}
@@ -166,10 +167,10 @@ export default function ScreeningsPage() {
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
-                  {selectedProfile.name.charAt(0)}
+                  {formatProfileName(selectedProfile).charAt(0)}
                 </div>
                 <div>
-                  <p className="font-semibold text-foreground">{selectedProfile.name}</p>
+                  <p className="font-semibold text-foreground">{formatProfileName(selectedProfile)}</p>
                   <p className="text-xs text-muted-foreground">
                     {differenceInYears(new Date(), new Date(selectedProfile.dateOfBirth))} years old •{' '}
                     {selectedProfile.gender === 'male' ? 'Male' : selectedProfile.gender === 'female' ? 'Female' : 'Other'} •{' '}

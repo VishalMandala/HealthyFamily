@@ -10,6 +10,7 @@ import { cn, generateGoogleCalendarUrl } from '@/lib/utils';
 import { VACCINE_DATABASE, VaccineInfo } from '@/lib/constants/vaccine-education';
 import { differenceInMonths, addMonths, isPast, isFuture, differenceInDays } from 'date-fns';
 import Image from 'next/image';
+import { formatProfileName } from '@/lib/utils';
 
 export default function VaccinationsPage() {
   const { profiles } = useProfileStore();
@@ -156,7 +157,7 @@ export default function VaccinationsPage() {
                         onClick={() => setSelectedProfileId(p.id)}
                       >
                         <User className="w-3.5 h-3.5" />
-                        {p.name} ({label})
+                        {formatProfileName(p)} ({label})
                       </Button>
                     );
                   })}

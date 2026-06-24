@@ -1,12 +1,15 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Calendar, Users, Building, Settings, LayoutDashboard } from 'lucide-react';
+import { 
+  Calendar, Users, Building, Settings, LayoutDashboard, 
+  ChevronLeft, ChevronRight, X, Stethoscope 
+} from 'lucide-react';
 import { useUIStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 
 export const DOCTOR_NAV_ITEMS = [
   { name: 'Dashboard', href: '/doctor-dashboard', icon: LayoutDashboard },
@@ -18,44 +21,104 @@ export const DOCTOR_NAV_ITEMS = [
 
 export function DoctorSidebar() {
   const pathname = usePathname();
-  const { sidebarCollapsed } = useUIStore();
+  const { sidebarCollapsed, toggleSidebar, mobileSidebarOpen, setMobileSidebarOpen } = useUIStore();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => { setMounted(true); }, []);
+  if (!mounted) return null;
 
   return (
-    <aside
-      className={cn(
-        'fixed top-0 left-0 z-40 h-screen bg-card border-r border-border transition-all duration-300 hidden lg:block',
-        sidebarCollapsed ? 'w-[72px]' : 'w-[260px]'
+    <>
+      {/* Mobile overlay */}
+      {mobileSidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/20 backdrop-blur-[2px] z-40 lg:hidden"
+          onClick={() => setMobileSidebarOpen(false)}
+          aria-label="Close sidebar"
+        />
       )}
-    >
-      <div className="flex items-center justify-center h-16 border-b border-border">
-        <Link href="/doctor-dashboard" className="flex items-center gap-2 font-bold text-xl text-primary">
-          {!sidebarCollapsed && <span>Doctor Portal</span>}
-          {sidebarCollapsed && <span>DP</span>}
-        </Link>
-      </div>
 
-      <nav className="p-3 space-y-2">
-        {DOCTOR_NAV_ITEMS.map((item) => {
-          const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
-          const Icon = item.icon;
+      {/* Sidebar */}
+      <aside
+        className={cn(
+          'fixed top-0 left-0 z-50 h-full flex flex-col bg-sidebar/80 backdrop-blur-xl border-r border-sidebar-border/50 shadow-glass transition-all duration-300 ease-in-out',
+          sidebarCollapsed ? 'w-[72px]' : 'w-[264px]',
+          mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full',
+          'lg:translate-x-0'
+        )}
+      >
+        {/* Logo */}
+        <div className="flex items-center gap-3 px-5 h-[68px] border-b border-sidebar-border flex-shrink-0">
+          <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#2563EB] text-white flex-shrink-0">
+            <Stethoscope className="w-4 h-4" />
+          </div>
+          {!sidebarCollapsed && (
+            <div className="flex flex-col overflow-hidden">
+              <span className="text-[15px] font-bold tracking-tight text-foreground leading-tight">Provider Portal</span>
+              <span className="text-[11px] text-muted-foreground font-medium">HealthyFamily Network</span>
+            </div>
+          )}
+          {/* Mobile close */}
+          <button
+            className="ml-auto lg:hidden p-1.5 rounded-lg hover:bg-muted transition-colors touch-target"
+            onClick={() => setMobileSidebarOpen(false)}
+            aria-label="Close sidebar"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
 
-          return (
-            <Link key={item.name} href={item.href}>
-              <Button
-                variant={isActive ? 'secondary' : 'ghost'}
-                className={cn(
-                  'w-full justify-start',
-                  sidebarCollapsed ? 'px-2' : 'px-4',
-                  isActive ? 'bg-secondary font-semibold text-foreground' : 'text-muted-foreground'
-                )}
-              >
-                <Icon className={cn('h-5 w-5', !sidebarCollapsed && 'mr-3')} />
-                {!sidebarCollapsed && <span>{item.name}</span>}
-              </Button>
-            </Link>
-          );
-        })}
-      </nav>
-    </aside>
+        {/* Nav items */}
+        <nav className="flex-1 overflow-y-auto py-5 px-3 custom-scrollbar" aria-label="Provider navigation">
+          <div className="space-y-1">
+            {DOCTOR_NAV_ITEMS.map((item) => {
+              const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileSidebarOpen(false)}
+                  className={cn(
+                    'flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 group touch-target',
+                    isActive
+                      ? 'bg-[#2563EB]/10 text-[#2563EB] font-semibold'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                  )}
+                  aria-current={isActive ? 'page' : undefined}
+                >
+                  <Icon className={cn(
+                    'w-[18px] h-[18px] flex-shrink-0 transition-colors',
+                    isActive ? 'text-[#2563EB]' : 'text-muted-foreground group-hover:text-foreground'
+                  )} />
+                  {!sidebarCollapsed && (
+                    <span className="truncate">{item.name}</span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+
+        {/* Bottom section */}
+        <div className="border-t border-sidebar-border px-3 py-3 space-y-0.5">
+          {/* Collapse toggle (desktop only) */}
+          <button
+            className="hidden lg:flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors w-full touch-target"
+            onClick={toggleSidebar}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {sidebarCollapsed ? (
+              <ChevronRight className="w-[18px] h-[18px] flex-shrink-0" />
+            ) : (
+              <>
+                <ChevronLeft className="w-[18px] h-[18px] flex-shrink-0" />
+                <span>Collapse</span>
+              </>
+            )}
+          </button>
+        </div>
+      </aside>
+    </>
   );
 }

@@ -104,7 +104,8 @@ export const mockProfiles: PatientProfile[] = [
   {
     id: 'profile-1',
     familyId: 'family-1',
-    name: 'Ramesh Sharma',
+    firstName: 'Ramesh',
+    lastName: 'Sharma',
     dateOfBirth: '1955-03-15',
     gender: 'male',
     bloodGroup: 'B+',
@@ -134,7 +135,8 @@ export const mockProfiles: PatientProfile[] = [
   {
     id: 'profile-2',
     familyId: 'family-1',
-    name: 'Sunita Sharma',
+    firstName: 'Sunita',
+    lastName: 'Sharma',
     dateOfBirth: '1958-07-22',
     gender: 'female',
     bloodGroup: 'O+',
@@ -159,7 +161,8 @@ export const mockProfiles: PatientProfile[] = [
   {
     id: 'profile-3',
     familyId: 'family-1',
-    name: 'Priya Sharma',
+    firstName: 'Priya',
+    lastName: 'Sharma',
     dateOfBirth: '1992-11-08',
     gender: 'female',
     bloodGroup: 'A+',
@@ -180,7 +183,8 @@ export const mockProfiles: PatientProfile[] = [
   {
     id: 'profile-4',
     familyId: 'family-1',
-    name: 'Arjun Sharma',
+    firstName: 'Arjun',
+    lastName: 'Sharma',
     dateOfBirth: '2020-03-25',
     gender: 'male',
     bloodGroup: 'A+',
