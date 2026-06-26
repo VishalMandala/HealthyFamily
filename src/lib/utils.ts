@@ -5,9 +5,14 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-export function formatProfileName(profile: PatientProfile): string {
+export function formatProfileName(profile: any): string {
   if (!profile) return '';
-  return [profile.firstName, profile.middleName, profile.lastName].filter(Boolean).join(' ');
+  const first = profile.firstName || profile.first_name || (profile.name ? profile.name.split(' ')[0] : '');
+  const middle = profile.middleName || profile.middle_name || '';
+  const last = profile.lastName || profile.last_name || (profile.name && profile.name.includes(' ') ? profile.name.substring(profile.name.indexOf(' ') + 1) : '');
+  
+  const name = [first, middle, last].filter(Boolean).join(' ');
+  return name || profile.id || 'Unknown Patient';
 }
 
 export function generateGoogleCalendarUrl(event: {

@@ -2,29 +2,59 @@ import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(req: NextRequest) {
   try {
-    const { profileId, profileName, contacts } = await req.json();
+    const body = await req.json();
+    const { profileId, profileName, contacts, location, medicalInfo } = body;
 
     if (!profileId || !contacts || contacts.length === 0) {
       return NextResponse.json({ error: 'Profile ID and contacts are required' }, { status: 400 });
     }
 
-    // In a real app, we would:
-    // 1. Get the actual user's GPS coordinates from the frontend
-    // 2. Call Twilio API for SMS or WhatsApp Business API
-    // 3. Log the emergency in the database
+    // 1. Construct the Emergency Message Payload
+    const locationLink = location 
+      ? `https://maps.google.com/?q=${location.latitude},${location.longitude}`
+      : 'Location unavailable - User may have disabled GPS';
+
+    const bloodGroupText = medicalInfo?.bloodGroup ? `Blood Group: ${medicalInfo.bloodGroup}` : '';
+    const allergiesText = medicalInfo?.allergies?.length > 0 ? `Allergies: ${medicalInfo.allergies.join(', ')}` : '';
+    const conditionsText = medicalInfo?.conditions?.length > 0 ? `Conditions: ${medicalInfo.conditions.join(', ')}` : '';
+
+    const messageTemplate = `
+🚨 EMERGENCY SOS ALERT 🚨
+
+${profileName} has triggered an SOS alert and needs immediate assistance!
+
+📍 LOCATION: 
+${locationLink}
+
+🩸 MEDICAL PROFILE:
+${[bloodGroupText, allergiesText, conditionsText].filter(Boolean).join('\n')}
+
+⚠️ ACTION REQUIRED:
+Please call ${profileName.split(' ')[0]} immediately. If unreachable, dispatch emergency services to the location above.
+`.trim();
 
     console.log(`[EMERGENCY API] SOS triggered for ${profileName}`);
-    console.log(`[EMERGENCY API] Dispatching alerts to ${contacts.length} contacts...`);
+    console.log(`[EMERGENCY API] Message Payload:\n${messageTemplate}`);
     
-    // Simulate API Delay
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    // Simulate API Delay for dispatching to external services (Twilio, WhatsApp Business)
+    await new Promise(resolve => setTimeout(resolve, 1500));
 
-    const dispatchedTo = contacts.map((c: any) => ({
-      name: c.name,
-      phone: c.phone,
-      status: 'delivered',
-      channel: 'whatsapp'
-    }));
+    // Simulate Dual-Channel Dispatch Results
+    const dispatchedTo: any[] = [];
+    contacts.forEach((c: any) => {
+      dispatchedTo.push({
+        name: c.name,
+        phone: c.phone,
+        status: 'delivered',
+        channel: 'sms'
+      });
+      dispatchedTo.push({
+        name: c.name,
+        phone: c.phone,
+        status: 'delivered',
+        channel: 'whatsapp'
+      });
+    });
 
     return NextResponse.json({ 
       success: true, 
@@ -37,3 +67,4 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
+

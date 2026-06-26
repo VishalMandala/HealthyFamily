@@ -5,18 +5,42 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { 
   Calendar, Users, Building, Settings, LayoutDashboard, 
-  ChevronLeft, ChevronRight, X, Stethoscope 
+  ChevronLeft, ChevronRight, X, Stethoscope, 
+  FileText, Pill, Video
 } from 'lucide-react';
 import { useUIStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 
-export const DOCTOR_NAV_ITEMS = [
-  { name: 'Dashboard', href: '/doctor-dashboard', icon: LayoutDashboard },
-  { name: 'Appointments', href: '/doctor-dashboard/appointments', icon: Calendar },
-  { name: 'Patients', href: '/doctor-dashboard/patients', icon: Users },
-  { name: 'Hospitals', href: '/doctor-dashboard/hospitals', icon: Building },
-  { name: 'Settings', href: '/doctor-dashboard/settings', icon: Settings },
+export const DOCTOR_NAV_GROUPS = [
+  {
+    category: 'OVERVIEW',
+    items: [
+      { name: 'Dashboard', href: '/doctor-dashboard', icon: LayoutDashboard },
+    ]
+  },
+  {
+    category: 'CLINICAL',
+    items: [
+      { name: 'Appointments', href: '/doctor-dashboard/appointments', icon: Calendar },
+      { name: 'Visit Notes', href: '/doctor-dashboard/visits', icon: FileText },
+      { name: 'Prescriptions', href: '/doctor-dashboard/prescriptions', icon: Pill },
+      { name: 'Telemedicine', href: '/doctor-dashboard/telemedicine', icon: Video },
+    ]
+  },
+  {
+    category: 'PATIENTS',
+    items: [
+      { name: 'Directory', href: '/doctor-dashboard/patients', icon: Users },
+    ]
+  },
+  {
+    category: 'PRACTICE',
+    items: [
+      { name: 'Hospitals', href: '/doctor-dashboard/hospitals', icon: Building },
+      { name: 'Settings', href: '/doctor-dashboard/settings', icon: Settings },
+    ]
+  }
 ];
 
 export function DoctorSidebar() {
@@ -70,33 +94,42 @@ export function DoctorSidebar() {
 
         {/* Nav items */}
         <nav className="flex-1 overflow-y-auto py-5 px-3 custom-scrollbar" aria-label="Provider navigation">
-          <div className="space-y-1">
-            {DOCTOR_NAV_ITEMS.map((item) => {
-              const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileSidebarOpen(false)}
-                  className={cn(
-                    'flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 group touch-target',
-                    isActive
-                      ? 'bg-[#2563EB]/10 text-[#2563EB] font-semibold'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                  )}
-                  aria-current={isActive ? 'page' : undefined}
-                >
-                  <Icon className={cn(
-                    'w-[18px] h-[18px] flex-shrink-0 transition-colors',
-                    isActive ? 'text-[#2563EB]' : 'text-muted-foreground group-hover:text-foreground'
-                  )} />
-                  {!sidebarCollapsed && (
-                    <span className="truncate">{item.name}</span>
-                  )}
-                </Link>
-              );
-            })}
+          <div className="space-y-6">
+            {DOCTOR_NAV_GROUPS.map((group, idx) => (
+              <div key={idx} className="space-y-1">
+                {!sidebarCollapsed && (
+                  <h4 className="px-3 text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase mb-2">
+                    {group.category}
+                  </h4>
+                )}
+                {group.items.map((item) => {
+                  const isActive = pathname === item.href || (pathname.startsWith(item.href + '/') && item.href !== '/doctor-dashboard');
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileSidebarOpen(false)}
+                      className={cn(
+                        'flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 group touch-target',
+                        isActive
+                          ? 'bg-[#2563EB]/10 text-[#2563EB] font-semibold'
+                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                      )}
+                      aria-current={isActive ? 'page' : undefined}
+                    >
+                      <Icon className={cn(
+                        'w-[18px] h-[18px] flex-shrink-0 transition-colors',
+                        isActive ? 'text-[#2563EB]' : 'text-muted-foreground group-hover:text-foreground'
+                      )} />
+                      {!sidebarCollapsed && (
+                        <span className="truncate">{item.name}</span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
           </div>
         </nav>
 

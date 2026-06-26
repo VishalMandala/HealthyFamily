@@ -19,22 +19,31 @@ import {
   PREGNANCY_CLINICAL_TESTS,
   PREGNANCY_WEEKLY_EDUCATION,
   PREGNANCY_NUTRITION,
+  PREGNANCY_MEAL_PLANS,
   PREGNANCY_BABY_STAGES,
   PREGNANCY_QUIZ
 } from '@/lib/constants';
 import { cn, formatProfileName } from '@/lib/utils';
 import { format } from 'date-fns';
+import { CreatePregnancyModal } from '@/components/pregnancy/CreatePregnancyModal';
+import { LogKickModal } from '@/components/pregnancy/LogKickModal';
+import { LogWeightModal } from '@/components/pregnancy/LogWeightModal';
 
-type TabType = 'overview' | 'baby-growth' | 'medical' | 'nutrition' | 'education' | 'quiz';
+type TabType = 'overview' | 'baby-growth' | 'medical' | 'nutrition' | 'learning';
 
 export default function PregnancyPage() {
-  const { pregnancy } = usePregnancyStore();
+  const { pregnancy, loadForProfile } = usePregnancyStore();
   const { appointments } = useAppointmentStore();
-  const { profiles } = useProfileStore();
+  const { profiles, selectedProfileId } = useProfileStore();
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('overview');
   const [overrideStageIndex, setOverrideStageIndex] = useState<number | null>(null);
   
+  // Modal State
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isKickModalOpen, setIsKickModalOpen] = useState(false);
+  const [isWeightModalOpen, setIsWeightModalOpen] = useState(false);
+
   // Quiz State
   const [currentQuizIndex, setCurrentQuizIndex] = useState(0);
   const [quizScore, setQuizScore] = useState(0);
@@ -45,7 +54,16 @@ export default function PregnancyPage() {
   const [waterCups, setWaterCups] = useState(0);
   const WATER_GOAL = 10;
 
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => { 
+    setMounted(true); 
+  }, []);
+
+  // Sync pregnancy with active profile
+  useEffect(() => {
+    if (selectedProfileId && mounted) {
+      loadForProfile(selectedProfileId);
+    }
+  }, [selectedProfileId, mounted, loadForProfile]);
 
   // Find closest baby stage index
   const closestStageIndex = React.useMemo(() => {
@@ -74,9 +92,14 @@ export default function PregnancyPage() {
         <p className="text-sm text-muted-foreground mt-2 max-w-md">
           Track your pregnancy journey week by week. Set your due date to get started.
         </p>
-        <Button className="mt-6 gap-2 bg-[#EC4899] hover:bg-[#DB2777]">
+        <Button onClick={() => setIsCreateModalOpen(true)} className="mt-6 gap-2 bg-[#EC4899] hover:bg-[#DB2777]">
           <Plus className="w-4 h-4" /> Set Due Date
         </Button>
+
+        <CreatePregnancyModal 
+          isOpen={isCreateModalOpen} 
+          onClose={() => setIsCreateModalOpen(false)} 
+        />
       </div>
     );
   }
@@ -114,8 +137,7 @@ export default function PregnancyPage() {
     { id: 'baby-growth', label: 'Baby Growth', icon: <Heart className="w-4 h-4" /> },
     { id: 'medical', label: 'Medical Roadmap', icon: <Stethoscope className="w-4 h-4" /> },
     { id: 'nutrition', label: 'Nutrition', icon: <Apple className="w-4 h-4" /> },
-    { id: 'education', label: 'Education', icon: <BookOpen className="w-4 h-4" /> },
-    { id: 'quiz', label: 'Knowledge Quiz', icon: <CheckCircle2 className="w-4 h-4" /> },
+    { id: 'learning', label: 'Learning Center', icon: <BookOpen className="w-4 h-4" /> },
   ];
 
   return (
@@ -165,7 +187,7 @@ export default function PregnancyPage() {
         {/* Baby size */}
         <div className="flex flex-col items-center p-6 rounded-2xl bg-white/80 backdrop-blur-sm border border-pink-100 shadow-sm z-10 mt-4 md:mt-0">
           <p className="text-sm text-[#9D174D] font-medium">Baby is the size of a</p>
-          <p className="text-5xl mt-2 text-center" style={{ filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.1))' }}>🍌</p>
+          <p className="text-5xl mt-2 text-center" style={{ filter: 'drop-shadow(0 4px 6px rgba(0,0,0,0.1))' }}>{PREGNANCY_BABY_STAGES[closestStageIndex].emoji}</p>
           <p className="text-lg font-bold text-[#831843] mt-3">{currentMilestone.babySize}</p>
           <p className="text-xs text-[#9D174D] mt-0.5">{currentMilestone.size}</p>
         </div>
@@ -193,25 +215,11 @@ export default function PregnancyPage() {
       {/* ════════════════════════ OVERVIEW TAB ════════════════════════ */}
       {activeTab === 'overview' && (
         <div className="space-y-6">
-          {/* Journey Infographic */}
-          <Card className="card-healthcare overflow-hidden">
-            <CardHeader>
-              <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                🗺️ Your Pregnancy Journey
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              <Image
-                src="/images/pregnancy-journey.png"
-                alt="Pregnancy Journey Week by Week - A visual guide showing baby development from poppy seed to watermelon size across 40 weeks"
-                width={800}
-                height={600}
-                className="w-full h-auto rounded-b-xl"
-                priority
-              />
-            </CardContent>
-          </Card>
-
+          <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground mb-[-8px]">
+            <CheckCircle2 className="w-4 h-4 text-primary" />
+            Today's Daily Actions
+          </div>
+          
           {/* Hydration Gamification: The Lotus Pet */}
           <Card className="card-healthcare overflow-hidden border-2 border-blue-100 dark:border-blue-900/30">
             <CardContent className="p-6">
@@ -272,75 +280,34 @@ export default function PregnancyPage() {
               </div>
             </CardContent>
           </Card>
+          
           <div className="grid lg:grid-cols-2 gap-6">
-            {/* Baby Development */}
-            <Card className="card-healthcare">
-              <CardHeader>
-                <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                  <Heart className="w-4 h-4 text-[#EC4899]" />
-                  Baby Development This Week
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2.5">
-                  {currentMilestone.developments.map((dev, i) => (
-                    <div key={i} className="flex items-start gap-2.5">
-                      <div className="w-5 h-5 rounded-full bg-[#EC4899]/10 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <span className="text-[10px] text-[#EC4899] font-bold">{i + 1}</span>
-                      </div>
-                      <p className="text-sm text-foreground">{dev}</p>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Weekly Tip */}
-            {weeklyEducation && (
-              <Card className="card-healthcare border-l-4 border-l-[#EC4899]">
-                <CardHeader>
-                  <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                    💡 This Week&apos;s Tips
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/30">
-                    <p className="text-xs font-semibold text-blue-700 dark:text-blue-400 mb-1">🩺 Symptom Guide</p>
-                    <p className="text-sm text-foreground">{weeklyEducation.symptomTip}</p>
-                  </div>
-                  <div className="p-3 rounded-lg bg-green-50 dark:bg-green-950/30">
-                    <p className="text-xs font-semibold text-green-700 dark:text-green-400 mb-1">🥗 Nutrition Focus</p>
-                    <p className="text-sm text-foreground">{weeklyEducation.nutritionFocus}</p>
-                  </div>
-                  <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/30">
-                    <p className="text-xs font-semibold text-red-700 dark:text-red-400 mb-1">⚠️ Warning Sign</p>
-                    <p className="text-sm text-foreground">{weeklyEducation.warningSign}</p>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
             {/* Supplements */}
             <Card className="card-healthcare">
               <CardHeader>
                 <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                  💊 Daily Supplements
+                  <Heart className="w-4 h-4 text-[#EC4899]" />
+                  Daily Supplements
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-3">
-                  {pregnancy.supplements.filter(s => s.active).map((sup) => (
-                    <div key={sup.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
-                      <div>
-                        <p className="text-sm font-medium text-foreground">{sup.name}</p>
-                        <p className="text-xs text-muted-foreground">{sup.dosage} · {sup.frequency}</p>
+                {pregnancy.supplements.filter(s => s.active).length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">No active supplements.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {pregnancy.supplements.filter(s => s.active).map((sup) => (
+                      <div key={sup.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/50">
+                        <div>
+                          <p className="text-sm font-medium text-foreground">{sup.name}</p>
+                          <p className="text-xs text-muted-foreground">{sup.dosage} · {sup.frequency}</p>
+                        </div>
+                        <Badge variant="secondary" className="text-[10px] bg-[#22C55E]/10 text-[#22C55E]">
+                          Active
+                        </Badge>
                       </div>
-                      <Badge variant="secondary" className="text-[10px] bg-[#22C55E]/10 text-[#22C55E]">
-                        Active
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
 
@@ -360,7 +327,7 @@ export default function PregnancyPage() {
                       : 0}
                   </p>
                   <p className="text-sm text-muted-foreground mt-1">kicks today</p>
-                  <Button className="mt-4 gap-2 bg-[#F59E0B] hover:bg-[#D97706] text-white">
+                  <Button onClick={() => setIsKickModalOpen(true)} className="mt-4 gap-2 bg-[#F59E0B] hover:bg-[#D97706] text-white">
                     <Timer className="w-4 h-4" /> Start Counting
                   </Button>
                 </div>
@@ -376,6 +343,28 @@ export default function PregnancyPage() {
           <p className="text-sm text-muted-foreground">
             See how your baby grows week by week, and understand what you as a mother will experience at each stage.
           </p>
+
+
+          <Card className="card-healthcare">
+            <CardHeader>
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <Heart className="w-4 h-4 text-[#EC4899]" />
+                Baby Development This Week
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2.5">
+                {currentMilestone.developments.map((dev, i) => (
+                  <div key={i} className="flex items-start gap-2.5">
+                    <div className="w-5 h-5 rounded-full bg-[#EC4899]/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <span className="text-[10px] text-[#EC4899] font-bold">{i + 1}</span>
+                    </div>
+                    <p className="text-sm text-foreground">{dev}</p>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
 
           <Card
             className={cn(
@@ -503,6 +492,19 @@ export default function PregnancyPage() {
             A complete roadmap of medical tests and scans recommended during pregnancy, following Indian healthcare standards.
           </p>
 
+          {weeklyEducation && (
+            <div className="grid md:grid-cols-2 gap-4 mb-2">
+              <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50">
+                <p className="text-xs font-bold text-blue-700 dark:text-blue-400 mb-1 flex items-center gap-1.5"><Stethoscope className="w-3.5 h-3.5"/> Symptom Guide (Week {currentWeek})</p>
+                <p className="text-sm text-foreground">{weeklyEducation.symptomTip}</p>
+              </div>
+              <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900/50">
+                <p className="text-xs font-bold text-red-700 dark:text-red-400 mb-1 flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5"/> Warning Sign</p>
+                <p className="text-sm text-foreground">{weeklyEducation.warningSign}</p>
+              </div>
+            </div>
+          )}
+
           {/* Current / Due Now */}
           {currentTests.length > 0 && (
             <div className="space-y-3">
@@ -598,67 +600,110 @@ export default function PregnancyPage() {
       {/* ════════════════════════ NUTRITION TAB ════════════════════════ */}
       {activeTab === 'nutrition' && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-bold text-foreground">Pregnancy Nutrition Guide</h2>
-              <p className="text-sm text-muted-foreground mt-1">
-                Essential nutrients for you and your baby, based on Indian diets.
-              </p>
+
+
+          {/* ── Weekly Focus Callout ── */}
+          {weeklyEducation && (
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-green-500 to-emerald-600 p-5 text-white shadow-lg">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -translate-y-10 translate-x-10" />
+              <div className="absolute bottom-0 left-0 w-20 h-20 bg-white/5 rounded-full translate-y-6 -translate-x-6" />
+              <div className="relative flex items-start gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center flex-shrink-0">
+                  <Leaf className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-widest text-white/70">This Week&apos;s Focus · Week {currentWeek}</p>
+                  <p className="text-base font-medium mt-1.5 leading-relaxed">{weeklyEducation.nutritionFocus}</p>
+                </div>
+              </div>
             </div>
-            <Badge className="bg-[#22C55E] text-white">
-              Trimester {pregnancy.trimester} Focus
-            </Badge>
+          )}
+
+          {/* ── Trimester Meal Plan ── */}
+          <div className="rounded-2xl border border-orange-200 dark:border-orange-900/50 bg-orange-50/50 dark:bg-orange-950/10 overflow-hidden">
+            <div className="p-5 border-b border-orange-200 dark:border-orange-900/50 bg-white/50 dark:bg-background/50">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-orange-100 dark:bg-orange-900/40 flex items-center justify-center text-xl">
+                  🥘
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-foreground">Trimester {pregnancy.trimester} Meal Plan</h3>
+                  <p className="text-sm text-muted-foreground mt-0.5">
+                    {(PREGNANCY_MEAL_PLANS as any)[pregnancy.trimester]?.focus || 'Healthy eating guidelines'}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="p-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {((PREGNANCY_MEAL_PLANS as any)[pregnancy.trimester]?.meals || []).map((meal: any, idx: number) => (
+                  <div key={idx} className="flex gap-4">
+                    <div className="w-20 flex-shrink-0 flex flex-col items-end">
+                      <span className="text-xs font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400 text-right">{meal.time}</span>
+                    </div>
+                    <div className="w-1.5 rounded-full bg-orange-200 dark:bg-orange-900/50 flex-shrink-0" />
+                    <div className="flex-1 pb-4">
+                      <p className="text-sm font-medium text-foreground">{meal.meal}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {PREGNANCY_NUTRITION.map((item, i) => {
-              const isCurrentTrimester = (item.trimester as readonly number[]).includes(pregnancy.trimester);
-              
-              // Map nutrient to an emoji
-              let emoji = '🥗';
-              if (item.nutrient.includes('Folic')) emoji = '🥬';
-              if (item.nutrient.includes('Iron')) emoji = '🩸';
-              if (item.nutrient.includes('Calcium')) emoji = '🥛';
-              if (item.nutrient.includes('Protein')) emoji = '🥚';
-              if (item.nutrient.includes('Omega')) emoji = '🐟';
-              if (item.nutrient.includes('Fiber')) emoji = '🌾';
+          {/* ── Nutrient Guide Cards ── */}
+          <div>
+            <h3 className="text-base font-bold text-foreground mb-4 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#22C55E]" />
+              Essential Nutrients
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {PREGNANCY_NUTRITION.map((item, i) => {
+                const isCurrentTrimester = (item.trimester as readonly number[]).includes(pregnancy.trimester);
 
-              return (
-                <Card 
-                  key={i} 
-                  className={cn(
-                    "transition-all duration-300",
-                    isCurrentTrimester 
-                      ? "border-[#22C55E]/50 ring-1 ring-[#22C55E]/20 bg-green-50/30 dark:bg-green-950/10 shadow-sm hover:shadow-md" 
-                      : "opacity-80 hover:opacity-100"
-                  )}
-                >
-                  <CardHeader className="pb-2">
-                    <div className="flex items-start justify-between">
+                const themes: Record<string, { gradient: string; iconBg: string; pillBg: string; pillText: string; emoji: string; accent: string }> = {
+                  'Folic Acid': { gradient: 'from-emerald-50 to-green-50 dark:from-emerald-950/30 dark:to-green-950/20', iconBg: 'bg-emerald-100 dark:bg-emerald-900/40', pillBg: 'bg-emerald-100 dark:bg-emerald-900/30', pillText: 'text-emerald-700 dark:text-emerald-400', emoji: '🥬', accent: 'border-emerald-200 dark:border-emerald-800' },
+                  'Iron': { gradient: 'from-red-50 to-rose-50 dark:from-red-950/30 dark:to-rose-950/20', iconBg: 'bg-red-100 dark:bg-red-900/40', pillBg: 'bg-red-100 dark:bg-red-900/30', pillText: 'text-red-700 dark:text-red-400', emoji: '🩸', accent: 'border-red-200 dark:border-red-800' },
+                  'Calcium': { gradient: 'from-blue-50 to-sky-50 dark:from-blue-950/30 dark:to-sky-950/20', iconBg: 'bg-blue-100 dark:bg-blue-900/40', pillBg: 'bg-blue-100 dark:bg-blue-900/30', pillText: 'text-blue-700 dark:text-blue-400', emoji: '🥛', accent: 'border-blue-200 dark:border-blue-800' },
+                  'Protein': { gradient: 'from-amber-50 to-yellow-50 dark:from-amber-950/30 dark:to-yellow-950/20', iconBg: 'bg-amber-100 dark:bg-amber-900/40', pillBg: 'bg-amber-100 dark:bg-amber-900/30', pillText: 'text-amber-700 dark:text-amber-400', emoji: '🥚', accent: 'border-amber-200 dark:border-amber-800' },
+                  'Omega-3 / DHA': { gradient: 'from-cyan-50 to-teal-50 dark:from-cyan-950/30 dark:to-teal-950/20', iconBg: 'bg-cyan-100 dark:bg-cyan-900/40', pillBg: 'bg-cyan-100 dark:bg-cyan-900/30', pillText: 'text-cyan-700 dark:text-cyan-400', emoji: '🐟', accent: 'border-cyan-200 dark:border-cyan-800' },
+                  'Fiber': { gradient: 'from-orange-50 to-amber-50 dark:from-orange-950/30 dark:to-amber-950/20', iconBg: 'bg-orange-100 dark:bg-orange-900/40', pillBg: 'bg-orange-100 dark:bg-orange-900/30', pillText: 'text-orange-700 dark:text-orange-400', emoji: '🌾', accent: 'border-orange-200 dark:border-orange-800' },
+                  'Vitamin C': { gradient: 'from-yellow-50 to-lime-50 dark:from-yellow-950/30 dark:to-lime-950/20', iconBg: 'bg-yellow-100 dark:bg-yellow-900/40', pillBg: 'bg-yellow-100 dark:bg-yellow-900/30', pillText: 'text-yellow-700 dark:text-yellow-500', emoji: '🍊', accent: 'border-yellow-200 dark:border-yellow-800' },
+                };
+                const theme = themes[item.nutrient] || { gradient: 'from-gray-50 to-slate-50', iconBg: 'bg-muted', pillBg: 'bg-muted', pillText: 'text-muted-foreground', emoji: '🥗', accent: 'border-border' };
+
+                return (
+                  <div
+                    key={i}
+                    className={cn(
+                      "rounded-2xl border p-5 transition-all duration-300 hover:shadow-lg",
+                      isCurrentTrimester
+                        ? `bg-gradient-to-br ${theme.gradient} ${theme.accent} shadow-sm`
+                        : "bg-card border-border opacity-75 hover:opacity-100"
+                    )}
+                  >
+                    {/* Top row: Emoji + Name + Trimester pills */}
+                    <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-3">
-                        <div className={cn(
-                          "w-10 h-10 rounded-full flex items-center justify-center text-xl",
-                          isCurrentTrimester ? "bg-[#22C55E]/20" : "bg-muted"
-                        )}>
-                          {emoji}
+                        <div className={cn("w-11 h-11 rounded-xl flex items-center justify-center text-2xl", theme.iconBg)}>
+                          {theme.emoji}
                         </div>
                         <div>
-                          <CardTitle className="text-base font-bold text-foreground">{item.nutrient}</CardTitle>
-                          <div className="flex gap-1 mt-1">
+                          <h4 className="text-sm font-bold text-foreground">{item.nutrient}</h4>
+                          <div className="flex gap-1 mt-0.5">
                             {[1, 2, 3].map(t => {
                               const isActive = (item.trimester as readonly number[]).includes(t);
                               return (
-                                <span 
-                                  key={t} 
+                                <span
+                                  key={t}
                                   className={cn(
-                                    'w-5 h-5 rounded-full text-[9px] flex items-center justify-center font-bold',
-                                    isActive 
-                                      ? t === pregnancy.trimester 
-                                        ? 'bg-[#22C55E] text-white ring-2 ring-white dark:ring-background' 
-                                        : 'bg-[#22C55E]/20 text-[#22C55E]'
-                                      : 'bg-muted text-muted-foreground/50'
+                                    "text-[9px] font-bold px-1.5 py-0.5 rounded",
+                                    isActive && t === pregnancy.trimester
+                                      ? "bg-foreground text-background"
+                                      : isActive
+                                        ? `${theme.pillBg} ${theme.pillText}`
+                                        : "bg-muted/50 text-muted-foreground/40"
                                   )}
-                                  title={isActive ? `Important in Trimester ${t}` : `Less critical in Trimester ${t}`}
                                 >
                                   T{t}
                                 </span>
@@ -667,43 +712,89 @@ export default function PregnancyPage() {
                           </div>
                         </div>
                       </div>
+                      {isCurrentTrimester && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#22C55E] bg-[#22C55E]/10 px-2 py-1 rounded-full">Active</span>
+                      )}
                     </div>
-                  </CardHeader>
-                  <CardContent className="space-y-4 pt-2">
-                    <div className="space-y-1.5">
-                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Why it matters</p>
-                      <p className="text-sm font-medium text-foreground leading-snug">{item.importance}</p>
-                    </div>
-                    
-                    <div className="space-y-1.5">
-                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Indian Sources</p>
+
+                    {/* Why it matters */}
+                    <p className={cn(
+                      "text-sm leading-relaxed mb-3",
+                      isCurrentTrimester ? "text-foreground" : "text-muted-foreground"
+                    )}>
+                      {item.importance}
+                    </p>
+
+                    {/* Food sources */}
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2">Best Indian Sources</p>
                       <div className="flex flex-wrap gap-1.5">
                         {item.foods.split(',').map((food, idx) => (
-                          <Badge 
-                            key={idx} 
-                            variant="secondary" 
+                          <span
+                            key={idx}
                             className={cn(
-                              "text-xs font-normal border",
-                              isCurrentTrimester 
-                                ? "bg-white dark:bg-background border-[#22C55E]/30 text-foreground" 
-                                : "bg-transparent border-border text-muted-foreground"
+                              "text-xs px-2.5 py-1 rounded-lg font-medium",
+                              isCurrentTrimester
+                                ? `${theme.pillBg} ${theme.pillText}`
+                                : "bg-muted text-muted-foreground"
                             )}
                           >
                             {food.trim()}
-                          </Badge>
+                          </span>
                         ))}
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* ── Foods to Avoid Section ── */}
+          <div className="rounded-2xl border border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/10 p-5">
+            <h3 className="text-base font-bold text-red-700 dark:text-red-400 mb-3 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4" />
+              Foods to Avoid During Pregnancy
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {[
+                { food: 'Raw Papaya', reason: 'Can cause uterine contractions', emoji: '🚫' },
+                { food: 'Unpasteurized Dairy', reason: 'Risk of Listeria infection', emoji: '🧀' },
+                { food: 'Raw / Undercooked Eggs', reason: 'Salmonella risk', emoji: '🥚' },
+                { food: 'High-Mercury Fish', reason: 'Harmful to baby\'s brain development', emoji: '🐠' },
+                { food: 'Excess Caffeine', reason: 'Limit to 200mg/day (1 small coffee)', emoji: '☕' },
+                { food: 'Raw Sprouts', reason: 'Bacterial contamination risk', emoji: '🌱' },
+              ].map((item, idx) => (
+                <div key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-white/70 dark:bg-card border border-red-100 dark:border-red-900/30">
+                  <span className="text-lg flex-shrink-0">{item.emoji}</span>
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">{item.food}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{item.reason}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* ── Hydration Reminder ── */}
+          <div className="rounded-2xl bg-gradient-to-r from-sky-50 to-blue-50 dark:from-sky-950/20 dark:to-blue-950/20 border border-sky-200 dark:border-sky-900/50 p-5">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-sky-100 dark:bg-sky-900/40 flex items-center justify-center flex-shrink-0">
+                <Droplets className="w-6 h-6 text-sky-600 dark:text-sky-400" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-foreground">Stay Hydrated</h4>
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  Aim for 10-12 glasses (2.5-3 litres) of water daily. Include nimbu pani, coconut water, and buttermilk (chaas) for variety.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
-      {/* ════════════════════════ EDUCATION TAB ════════════════════════ */}
-      {activeTab === 'education' && (
+      {/* ════════════════════════ LEARNING CENTER TAB ════════════════════════ */}
+      {activeTab === 'learning' && (
         <div className="space-y-6">
           {/* Warning Signs */}
           <Card className="card-healthcare overflow-hidden border-l-4 border-l-red-500">
@@ -854,17 +945,13 @@ export default function PregnancyPage() {
                   </span>
                 </div>
               )}
-              <Button variant="outline" size="sm" className="w-full mt-3 gap-1.5">
+              <Button variant="outline" size="sm" className="w-full mt-3 gap-1.5" onClick={() => setIsWeightModalOpen(true)}>
                 <Plus className="w-3.5 h-3.5" /> Log Weight
               </Button>
             </CardContent>
           </Card>
-        </div>
-      )}
 
-      {/* ════════════════════════ QUIZ TAB ════════════════════════ */}
-      {activeTab === 'quiz' && (
-        <div className="space-y-6 max-w-2xl mx-auto">
+          {/* ════════════════════════ QUIZ SECTION ════════════════════════ */}
           <Card className="card-healthcare overflow-hidden border-0 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/20 dark:to-orange-950/20">
             <CardHeader className="text-center pb-4">
               <div className="mx-auto bg-amber-100 dark:bg-amber-900/40 p-3 rounded-full w-14 h-14 flex items-center justify-center mb-2">
@@ -977,6 +1064,19 @@ export default function PregnancyPage() {
           </Card>
         </div>
       )}
+      {/* Modals */}
+      <CreatePregnancyModal 
+        isOpen={isCreateModalOpen} 
+        onClose={() => setIsCreateModalOpen(false)} 
+      />
+      <LogKickModal 
+        isOpen={isKickModalOpen} 
+        onClose={() => setIsKickModalOpen(false)} 
+      />
+      <LogWeightModal 
+        isOpen={isWeightModalOpen} 
+        onClose={() => setIsWeightModalOpen(false)} 
+      />
     </div>
   );
 }

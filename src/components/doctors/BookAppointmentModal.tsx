@@ -110,7 +110,18 @@ export function BookAppointmentModal({ doctor, hospital, onClose, onSuccess }: B
                   ) : (
                     <Select value={selectedProfileId} onValueChange={(val) => setSelectedProfileId(val || '')}>
                       <SelectTrigger className="w-full h-12 px-4 rounded-xl border border-border bg-background focus:ring-2 focus:ring-primary/50">
-                        <SelectValue placeholder="Select a family member" />
+                        <SelectValue placeholder="Select a family member">
+                          {(val: any) => {
+                            if (!val) return null;
+                            const p = profiles.find(p => p.id === val);
+                            if (!p) return null;
+                            const formattedName = [p.firstName, p.lastName].filter(Boolean).join(' ') || 'Unknown Patient';
+                            return formattedName
+                              .split(/[._-]/)
+                              .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                              .join(' ');
+                          }}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent className="rounded-xl border-border shadow-xl">
                         {profiles.map(p => {
@@ -142,7 +153,9 @@ export function BookAppointmentModal({ doctor, hospital, onClose, onSuccess }: B
                     }}
                   >
                     <SelectTrigger className="w-full h-12 px-4 rounded-xl border border-border bg-background focus:ring-2 focus:ring-primary/50">
-                      <SelectValue placeholder="Select a reason" />
+                      <SelectValue placeholder="Select a reason">
+                        {(val: any) => val}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border-border shadow-xl">
                       <SelectItem value="Annual Checkup" className="py-2.5 px-4 focus:bg-primary/10 rounded-lg cursor-pointer">Annual Checkup</SelectItem>

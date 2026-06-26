@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useAppointmentStore, useProfileStore } from '@/lib/store';
 import { APPOINTMENT_TYPES } from '@/lib/constants';
+import { downloadIcs } from '@/lib/calendar-utils';
 import { cn, formatProfileName } from '@/lib/utils';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isToday, isSameMonth, addMonths, subMonths, startOfWeek, endOfWeek } from 'date-fns';
 import { AddAppointmentDialog } from '@/components/appointments/AddAppointmentDialog';
@@ -51,7 +52,8 @@ export default function AppointmentsPage() {
     
     // Format dates: YYYYMMDDTHHmmssZ
     const startDate = new Date(apt.dateTime);
-    const endDate = new Date(startDate.getTime() + 60 * 60 * 1000); // Assume 1 hour
+    const duration = apt.durationMinutes || 30; // Default to 30 mins if not provided
+    const endDate = new Date(startDate.getTime() + duration * 60 * 1000);
     
     const formatDate = (date: Date) => date.toISOString().replace(/-|:|\.\d\d\d/g, '');
     
@@ -219,15 +221,30 @@ export default function AppointmentsPage() {
                               {typeInfo.icon} {typeInfo.label}
                             </Badge>
                             
-                            <a 
-                              href={createGoogleCalendarUrl(apt, profile ? formatProfileName(profile) : 'Family Member')} 
-                              target="_blank" 
-                              rel="noopener noreferrer"
-                              className="flex items-center gap-1.5 text-[10px] font-medium text-blue-600 dark:text-blue-400 hover:text-blue-800 transition-colors bg-blue-50 dark:bg-blue-950/30 px-2 py-1 rounded-md"
-                            >
-                              <CalendarPlus className="w-3.5 h-3.5" />
-                              Add to Calendar
-                            </a>
+                            <div className="flex items-center gap-2">
+                              <a 
+                                href={createGoogleCalendarUrl(apt, profile ? formatProfileName(profile) : 'Family Member')} 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-1.5 text-[10px] font-medium text-blue-600 dark:text-blue-400 hover:text-blue-800 transition-colors bg-blue-50 dark:bg-blue-950/30 px-2 py-1 rounded-md"
+                              >
+                                <CalendarPlus className="w-3.5 h-3.5" />
+                                Google
+                              </a>
+                              <button
+                                onClick={() => downloadIcs({
+                                  title: apt.title,
+                                  description: apt.notes || 'Scheduled via HealthyFamily',
+                                  startTime: new Date(apt.dateTime).toISOString(),
+                                  endTime: new Date(new Date(apt.dateTime).getTime() + (apt.durationMinutes || 30) * 60000).toISOString(),
+                                  location: apt.hospital || apt.type,
+                                })}
+                                className="flex items-center gap-1.5 text-[10px] font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-md"
+                              >
+                                <CalendarPlus className="w-3.5 h-3.5" />
+                                Apple
+                              </button>
+                            </div>
                           </div>
                         </div>
                       </div>

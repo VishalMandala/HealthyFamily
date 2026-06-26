@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDoctorStore, useFamilyStore, useVisitStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { formatAddress } from '@/lib/google-maps';
@@ -68,13 +69,25 @@ function getSpecLabel(spec: DoctorSpecialization): string {
 function AddDoctorForm({
   onClose,
   onSave,
+  onAddCustom,
 }: {
   onClose: () => void;
   onSave: (doctorId: string) => void;
+  onAddCustom: (doctor: Partial<DoctorProfile>) => Promise<void>;
 }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [view, setView] = useState<'search' | 'custom'>('search');
+  
+  // Custom doctor state
+  const [customName, setCustomName] = useState('');
+  const [customSpec, setCustomSpec] = useState<DoctorSpecialization>('general');
+  const [customQual, setCustomQual] = useState('');
+  const [customPhone, setCustomPhone] = useState('');
+  const [customCity, setCustomCity] = useState('');
+  const [saving, setSaving] = useState(false);
+
   const { doctors: linkedDoctors } = useDoctorStore();
 
   useEffect(() => {
@@ -97,6 +110,19 @@ function AddDoctorForm({
     onSave(doctorId);
   };
 
+  const handleAddCustom = async () => {
+    if (!customName) return;
+    setSaving(true);
+    await onAddCustom({
+      name: customName,
+      specialization: customSpec,
+      qualification: customQual,
+      phone: customPhone,
+      address: { city: customCity },
+    });
+    setSaving(false);
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -114,9 +140,13 @@ function AddDoctorForm({
       >
         <div className="flex items-center justify-between p-6 border-b border-border/50 shrink-0">
           <div>
-            <h2 className="text-lg font-bold text-foreground">Add Doctor</h2>
+            <h2 className="text-lg font-bold text-foreground">
+              {view === 'search' ? 'Add Doctor' : 'Add Custom Doctor'}
+            </h2>
             <p className="text-sm text-muted-foreground mt-0.5">
-              Search and link a registered doctor to your family
+              {view === 'search' 
+                ? 'Search and link a registered doctor to your family'
+                : 'Manually add a doctor not registered on the platform'}
             </p>
           </div>
           <button
@@ -127,7 +157,9 @@ function AddDoctorForm({
           </button>
         </div>
 
-        <div className="p-6 shrink-0 border-b border-border/50 bg-muted/20">
+        {view === 'search' ? (
+          <>
+            <div className="p-6 shrink-0 border-b border-border/50 bg-muted/20">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
@@ -185,10 +217,74 @@ function AddDoctorForm({
             <div className="text-center py-12 px-4">
               <Building2 className="w-10 h-10 text-muted-foreground/50 mx-auto mb-3" />
               <p className="text-sm font-medium text-foreground">No registered doctors found</p>
-              <p className="text-xs text-muted-foreground mt-1">Try adjusting your search terms to find platform doctors.</p>
+              <p className="text-xs text-muted-foreground mt-1 mb-6">
+                Try adjusting your search terms, or manually add your doctor to your private family records.
+              </p>
+              <Button onClick={() => setView('custom')} className="gap-2 bg-primary/10 text-primary hover:bg-primary/20" variant="secondary">
+                <Plus className="w-4 h-4" /> Add Custom Doctor
+              </Button>
             </div>
           )}
         </div>
+          </>
+        ) : (
+          <div className="flex-1 overflow-y-auto p-6 space-y-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Doctor Name <span className="text-destructive">*</span></label>
+              <Input placeholder="Dr. Jane Doe" value={customName} onChange={e => setCustomName(e.target.value)} />
+            </div>
+            
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Specialization</label>
+              <Select 
+                value={customSpec}
+                onValueChange={(val) => setCustomSpec(val as DoctorSpecialization)}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select Specialization">
+                    {(val: any) => {
+                      if (!val) return null;
+                      const s = SPECIALIZATIONS.find(s => s.value === val);
+                      return s ? s.label : null;
+                    }}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {SPECIALIZATIONS.map(s => (
+                    <SelectItem key={s.value} value={s.value}>
+                      {s.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Qualification (Optional)</label>
+              <Input placeholder="MD, MBBS, etc." value={customQual} onChange={e => setCustomQual(e.target.value)} />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Phone (Optional)</label>
+                <Input placeholder="+1 234 567 890" value={customPhone} onChange={e => setCustomPhone(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">City (Optional)</label>
+                <Input placeholder="New York" value={customCity} onChange={e => setCustomCity(e.target.value)} />
+              </div>
+            </div>
+
+            <div className="pt-4 flex gap-3">
+              <Button variant="outline" className="flex-1" onClick={() => setView('search')} disabled={saving}>
+                Back to Search
+              </Button>
+              <Button className="flex-1" onClick={handleAddCustom} disabled={!customName || saving}>
+                {saving ? 'Saving...' : 'Save Custom Doctor'}
+              </Button>
+            </div>
+          </div>
+        )}
       </motion.div>
     </motion.div>
   );
@@ -301,7 +397,7 @@ function DoctorCard({
 // ── Main Page ───────────────────────────────────────────────
 
 export default function DoctorsPage() {
-  const { doctors, linkDoctorToFamily } = useDoctorStore();
+  const { doctors, linkDoctorToFamily, addCustomDoctor } = useDoctorStore();
   const { visits } = useVisitStore();
   const { family } = useFamilyStore();
   const [searchQuery, setSearchQuery] = useState('');
@@ -370,6 +466,11 @@ export default function DoctorsPage() {
   const handleAddDoctor = async (doctorId: string) => {
     if (!family) return;
     await linkDoctorToFamily(doctorId);
+    setShowAddModal(false);
+  };
+
+  const handleAddCustomDoctor = async (doctorData: Partial<DoctorProfile>) => {
+    await addCustomDoctor(doctorData);
     setShowAddModal(false);
   };
 
@@ -520,7 +621,11 @@ export default function DoctorsPage() {
 
       {/* Add Doctor Modal */}
       {showAddModal && (
-        <AddDoctorForm onClose={() => setShowAddModal(false)} onSave={handleAddDoctor} />
+        <AddDoctorForm 
+          onClose={() => setShowAddModal(false)} 
+          onSave={handleAddDoctor} 
+          onAddCustom={handleAddCustomDoctor}
+        />
       )}
 
       {/* Doctor Detail Sheet */}

@@ -164,10 +164,10 @@ export default function DoctorRegisterPage() {
   };
 
   return (
-    <Card className="border-border shadow-lg max-w-2xl mx-auto mt-8">
-      <CardHeader className="space-y-1 text-center">
-        <div className="mx-auto w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center mb-2">
-          <Stethoscope className="w-6 h-6 text-primary" />
+    <Card className="card-healthcare shadow-xl max-w-2xl mx-auto mt-8 border-border/50">
+      <CardHeader className="space-y-1 text-center pb-8">
+        <div className="mx-auto w-16 h-16 bg-gradient-to-br from-primary/20 to-primary/5 rounded-full flex items-center justify-center mb-4 shadow-sm border border-primary/10">
+          <Stethoscope className="w-8 h-8 text-primary" />
         </div>
         <CardTitle className="text-2xl">Doctor Registration</CardTitle>
         <CardDescription>

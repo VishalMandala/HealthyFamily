@@ -92,6 +92,7 @@ interface FamilyState {
   initialized: boolean;
   initialize: () => Promise<void>;
   createFamily: (name: string, description?: string) => Promise<void>;
+  joinFamily: (inviteCode: string) => Promise<boolean>;
   setFamily: (family: Family) => void;
   addMember: (member: FamilyMember) => void;
   updateMemberRole: (memberId: string, role: FamilyMember['role']) => void;
@@ -235,6 +236,44 @@ export const useFamilyStore = create<FamilyState>()((set, get) => ({
     // Reload state
     set({ initialized: false });
     await get().initialize();
+  },
+  joinFamily: async (inviteCode: string) => {
+    const supabase = createClient();
+    const { data: userData } = await supabase.auth.getUser();
+    if (!userData.user) throw new Error("Not authenticated");
+
+    // Find family by invite code
+    const { data: familyData, error: fError } = await supabase
+      .from('families')
+      .select('id')
+      .eq('invite_code', inviteCode.toUpperCase())
+      .single();
+
+    if (fError || !familyData) {
+      throw new Error("Invalid invite code or family not found");
+    }
+
+    // Join family (status defaults to active as per migration 0017)
+    const { error: joinError } = await supabase
+      .from('family_members')
+      .insert({
+        family_id: familyData.id,
+        user_id: userData.user.id,
+        role: 'member',
+        status: 'active'
+      });
+
+    if (joinError) {
+      if (joinError.code === '23505') {
+        throw new Error("You are already a member of this family");
+      }
+      throw new Error("Failed to join family");
+    }
+
+    // Reload state
+    set({ initialized: false });
+    await get().initialize();
+    return true;
   },
   setFamily: (family) => set({ family }),
   addMember: (member) => set((s) => ({ members: [...s.members, member] })),
@@ -598,6 +637,15 @@ export const useMedicationStore = create<MedicationState>()((set, get) => ({
     const dbUpdates: any = {};
     if (updates.name !== undefined) dbUpdates.name = updates.name;
     if (updates.active !== undefined) dbUpdates.status = updates.active ? 'active' : 'inactive';
+    if (updates.dosage !== undefined) dbUpdates.dosage = updates.dosage;
+    if (updates.frequency !== undefined) dbUpdates.frequency = updates.frequency;
+    if (updates.purpose !== undefined) dbUpdates.purpose = updates.purpose;
+    if (updates.prescribedBy !== undefined) dbUpdates.prescribed_by = updates.prescribedBy;
+    if (updates.startDate !== undefined) dbUpdates.start_date = updates.startDate;
+    if (updates.endDate !== undefined) dbUpdates.end_date = updates.endDate;
+    if (updates.instructions !== undefined) dbUpdates.instructions = updates.instructions;
+    if (updates.timesOfDay !== undefined) dbUpdates.time_of_day = updates.timesOfDay;
+    
     await supabase.from('medications').update(dbUpdates).eq('id', id);
   },
   deleteMedication: async (id) => {
@@ -957,6 +1005,8 @@ interface PregnancyState {
   setPregnancy: (p: PregnancyProfile) => Promise<void>;
   addKickCount: (kick: PregnancyProfile['kickCounts'][0]) => Promise<void>;
   addWeightEntry: (entry: PregnancyProfile['weightLog'][0]) => Promise<void>;
+  createPregnancy: (profileId: string, dueDate: string, lastPeriodDate?: string) => Promise<void>;
+  loadForProfile: (profileId: string) => Promise<void>;
 }
 
 export const usePregnancyStore = create<PregnancyState>()((set, get) => ({
@@ -966,10 +1016,15 @@ export const usePregnancyStore = create<PregnancyState>()((set, get) => ({
     if (get().initialized) return;
     const supabase = createClient();
     
-    // Fetch first profile
-    const { data: pregData } = await supabase.from('pregnancy_profiles').select('*').limit(1);
+    // We should ideally fetch the pregnancy for the currently selected profile,
+    // but the store initialization might happen before a profile is selected.
+    // Fetch all pregnancies the user has access to (RLS restricts to family)
+    const { data: pregData } = await supabase.from('pregnancy_profiles').select('*').order('created_at', { ascending: false });
+    
     if (pregData && pregData.length > 0) {
-      const p = pregData[0];
+      // Find the one for the selected profile if any, else default to first
+      const { selectedProfileId } = useProfileStore.getState();
+      const p = pregData.find((p: any) => p.profile_id === selectedProfileId) || pregData[0];
       const pregnancyId = p.id;
       
       const { data: weightData } = await supabase.from('pregnancy_weight_logs').select('*').eq('pregnancy_id', pregnancyId);
@@ -1007,6 +1062,48 @@ export const usePregnancyStore = create<PregnancyState>()((set, get) => ({
       set({ initialized: true });
     }
   },
+  loadForProfile: async (profileId: string) => {
+    const supabase = createClient();
+    const { data: pregData } = await supabase.from('pregnancy_profiles').select('*').eq('profile_id', profileId).order('created_at', { ascending: false }).limit(1);
+    
+    if (pregData && pregData.length > 0) {
+      const p = pregData[0];
+      const pregnancyId = p.id;
+      
+      const { data: weightData } = await supabase.from('pregnancy_weight_logs').select('*').eq('pregnancy_id', pregnancyId);
+      const { data: kickData } = await supabase.from('pregnancy_kick_counts').select('*').eq('pregnancy_id', pregnancyId);
+      
+      set({
+        pregnancy: {
+          id: p.id,
+          profileId: p.profile_id,
+          dueDate: p.due_date,
+          lastPeriodDate: p.last_period_date,
+          currentWeek: p.current_week,
+          trimester: p.trimester as any,
+          supplements: p.supplements || [],
+          milestones: p.milestones || [],
+          weightLog: (weightData || []).map((w: any) => ({
+            id: w.id,
+            date: w.date,
+            weight: w.weight,
+            unit: w.unit as any
+          })),
+          kickCounts: (kickData || []).map((k: any) => ({
+            id: k.id,
+            date: k.date,
+            startTime: k.start_time,
+            endTime: k.end_time,
+            count: k.count
+          })),
+          createdAt: p.created_at,
+          updatedAt: p.updated_at
+        }
+      });
+    } else {
+      set({ pregnancy: null });
+    }
+  },
   setPregnancy: async (p) => {
     set({ pregnancy: p });
     const supabase = createClient();
@@ -1035,6 +1132,54 @@ export const usePregnancyStore = create<PregnancyState>()((set, get) => ({
       start_time: kick.startTime,
       end_time: kick.endTime,
       count: kick.count
+    });
+  },
+  createPregnancy: async (profileId, dueDate, lastPeriodDate) => {
+    const supabase = createClient();
+    const id = crypto.randomUUID();
+    
+    // Calculate current week
+    const now = new Date();
+    const due = new Date(dueDate);
+    // standard pregnancy is 40 weeks (280 days). 
+    // Conception approx 38 weeks before due date, LMP 40 weeks before due date.
+    // Days remaining = due - now
+    const daysRemaining = Math.max(0, Math.floor((due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+    const daysPregnant = 280 - daysRemaining;
+    const currentWeek = Math.max(1, Math.min(40, Math.floor(daysPregnant / 7)));
+    let trimester: 1 | 2 | 3 = 1;
+    if (currentWeek > 27) trimester = 3;
+    else if (currentWeek > 13) trimester = 2;
+
+    const fallbackLmp = new Date(due.getTime() - 280 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const finalLmp = lastPeriodDate || fallbackLmp;
+
+    const newPregnancy: PregnancyProfile = {
+      id,
+      profileId,
+      dueDate,
+      lastPeriodDate: finalLmp,
+      currentWeek,
+      trimester,
+      supplements: [],
+      milestones: [],
+      weightLog: [],
+      kickCounts: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+
+    set({ pregnancy: newPregnancy });
+
+    await supabase.from('pregnancy_profiles').insert({
+      id,
+      profile_id: profileId,
+      due_date: dueDate,
+      last_period_date: finalLmp,
+      current_week: currentWeek,
+      trimester: trimester,
+      supplements: [],
+      milestones: []
     });
   },
   addWeightEntry: async (entry) => {
@@ -1528,7 +1673,9 @@ export const useMilestoneStore = create<MilestoneState>()(
 // ── Re-export New Stores ────────────────────────────────────
 
 export { useDoctorStore } from './doctors';
-export { useHospitalStore } from './hospitals';
+export * from './hospitals';
+export * from './growth';
 export { useVisitStore } from './visits';
 export { useFitnessStore } from './fitness';
 export { useInsuranceStore } from './insurance';
+export { useMedicationInventoryStore } from './medication-inventory';

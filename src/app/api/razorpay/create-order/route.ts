@@ -5,14 +5,9 @@ export async function POST(req: NextRequest) {
   try {
     const { amount, currency = 'INR' } = await req.json();
 
-    // If keys are missing, return a mock response for Demo Mode
     if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
-      console.warn("Razorpay keys missing in .env.local. Returning MOCK order.");
-      return NextResponse.json({
-        id: `order_mock_${Date.now()}`,
-        currency,
-        amount: amount * 100, // in paise
-      });
+      console.error("Razorpay keys missing in .env.local. Payment gateway unavailable.");
+      return NextResponse.json({ error: 'Payment Gateway Unavailable. Please configure Razorpay keys.' }, { status: 503 });
     }
 
     const razorpay = new Razorpay({

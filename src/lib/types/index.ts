@@ -157,6 +157,13 @@ export interface Medication extends Timestamped {
   sideEffects?: string[];
   instructions?: string;
   isCritical?: boolean;
+  remindersEnabled?: boolean;
+  inventory?: {
+    totalPills: number;
+    remainingPills: number;
+    refillThreshold: number;
+    pillsPerDose: number;
+  };
 }
 
 export interface MedicationLog {

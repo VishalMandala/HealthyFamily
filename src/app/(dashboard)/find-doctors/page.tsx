@@ -11,6 +11,7 @@ import { DoctorMap } from '@/components/doctors/DoctorMap';
 import { BookAppointmentModal } from '@/components/doctors/BookAppointmentModal';
 import { Building2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { toast } from 'sonner';
 
 import { getGlobalDoctors } from '@/app/actions/doctors';
 import { searchGooglePlaces, PlaceResult } from '@/app/actions/places';
@@ -34,14 +35,19 @@ export default function FindDoctorsPage() {
             lat: position.coords.latitude,
             lng: position.coords.longitude
           });
+          toast.success("Location retrieved successfully.");
         },
         (error) => {
-          console.error("Error getting location", error);
-          alert("Unable to retrieve your location. Please check your browser permissions.");
+          if (error.code === error.PERMISSION_DENIED) {
+            toast.error("Location access denied. Please enable it in your browser settings.");
+          } else {
+            console.warn("Geolocation issue:", error.message);
+            toast.error("Unable to retrieve your location. " + error.message);
+          }
         }
       );
     } else {
-      alert("Geolocation is not supported by this browser.");
+      toast.error("Geolocation is not supported by this browser.");
     }
   };
 

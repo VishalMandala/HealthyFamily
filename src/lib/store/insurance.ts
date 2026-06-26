@@ -9,6 +9,7 @@ interface InsuranceState {
 
   initialize: () => Promise<void>;
   addPolicy: (policy: Partial<HealthInsurancePolicy>) => Promise<void>;
+  updatePolicy: (policy: Partial<HealthInsurancePolicy> & { id: string }) => Promise<void>;
   deletePolicy: (policyId: string) => Promise<void>;
   getPoliciesForProfile: (profileId: string) => HealthInsurancePolicy[];
 }
@@ -46,6 +47,23 @@ export const useInsuranceStore = create<InsuranceState>((set, get) => ({
       if (!res.ok) throw new Error('Failed to add policy');
       const data = await res.json();
       set((state) => ({ policies: [...state.policies, data.policy] }));
+    } catch (err: any) {
+      throw err;
+    }
+  },
+
+  updatePolicy: async (policyData) => {
+    try {
+      const res = await fetch('/api/insurance', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(policyData),
+      });
+      if (!res.ok) throw new Error('Failed to update policy');
+      const data = await res.json();
+      set((state) => ({
+        policies: state.policies.map(p => p.id === data.policy.id ? data.policy : p)
+      }));
     } catch (err: any) {
       throw err;
     }

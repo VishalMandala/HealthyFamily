@@ -27,6 +27,8 @@ export function ProfileEditor({ profile, open, onClose }: ProfileEditorProps) {
   const [middleName, setMiddleName] = useState(profile.middleName || '');
   const [lastName, setLastName] = useState(profile.lastName || '');
   const [phone, setPhone] = useState(profile.phone || '');
+  const [gender, setGender] = useState(profile.gender || 'unknown');
+  const [dateOfBirth, setDateOfBirth] = useState(profile.dateOfBirth || '');
   
   const [newAllergy, setNewAllergy] = useState('');
   const [newCondition, setNewCondition] = useState('');
@@ -96,6 +98,8 @@ export function ProfileEditor({ profile, open, onClose }: ProfileEditorProps) {
       middleName,
       lastName,
       phone,
+      gender: gender as any,
+      dateOfBirth,
       bloodGroup,
       allergies,
       conditions,
@@ -167,6 +171,24 @@ export function ProfileEditor({ profile, open, onClose }: ProfileEditorProps) {
             <div className="space-y-2">
               <label className="text-sm font-medium">Phone Number</label>
               <Input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+91 98765 43210" />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Date of Birth</label>
+              <Input type="date" value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)} required />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Gender</label>
+              <Select value={gender} onValueChange={(val) => setGender(val)}>
+                <SelectTrigger className="w-full h-10">
+                  <SelectValue placeholder="Select Gender" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="male">Male</SelectItem>
+                  <SelectItem value="female">Female</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                  <SelectItem value="prefer-not-to-say">Prefer not to say</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
 

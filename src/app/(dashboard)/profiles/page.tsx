@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DateSelector } from '@/components/ui/date-selector';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useProfileStore, useFamilyStore, useMedicationStore, useAppointmentStore } from '@/lib/store';
 import { cn, formatProfileName } from '@/lib/utils';
@@ -38,7 +39,10 @@ export default function ProfilesPage() {
     gender: 'other',
     bloodGroup: 'O+',
     phone: '',
+    email: '',
   });
+  const [joinCode, setJoinCode] = useState('');
+  const [isJoining, setIsJoining] = useState(false);
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -72,6 +76,7 @@ export default function ProfilesPage() {
       lastName: newProfile.lastName || '',
       middleName: newProfile.middleName || '',
       phone: newProfile.phone || '',
+      email: newProfile.email || undefined,
       dateOfBirth: newProfile.dateOfBirth,
       gender: newProfile.gender as any,
       bloodGroup: newProfile.bloodGroup as any,
@@ -83,8 +88,23 @@ export default function ProfilesPage() {
       emergencyContacts: [],
     });
 
-    setNewProfile({ firstName: '', lastName: '', middleName: '', dateOfBirth: '', gender: 'other', bloodGroup: 'O+', phone: '' });
+    setNewProfile({ firstName: '', lastName: '', middleName: '', dateOfBirth: '', gender: 'other', bloodGroup: 'O+', phone: '', email: '' });
     setHasConsent(false);
+  };
+
+  const handleJoin = async () => {
+    if (!joinCode) return;
+    setIsJoining(true);
+    try {
+      await useFamilyStore.getState().joinFamily(joinCode);
+      setShowInvite(false);
+      setJoinCode('');
+      window.location.reload(); // Refresh to load new family data
+    } catch (e: any) {
+      alert(e.message);
+    } finally {
+      setIsJoining(false);
+    }
   };
 
   if (!mounted) {
@@ -162,23 +182,46 @@ export default function ProfilesPage() {
                   </button>
                 </div>
                 
-                {family?.inviteCode ? (
-                  <div className="flex items-center gap-3 bg-background p-3 rounded-md border border-border w-fit">
-                    <span className="font-mono font-bold text-lg tracking-widest text-primary">{family.inviteCode}</span>
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      className="h-7 px-2"
-                      onClick={() => navigator.clipboard.writeText(family.inviteCode)}
-                    >
-                      <Copy className="w-3 h-3 mr-1" /> Copy
-                    </Button>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-6">
+                  {family?.inviteCode ? (
+                    <div className="flex items-center gap-3 bg-background p-3 rounded-md border border-border w-fit">
+                      <span className="font-mono font-bold text-lg tracking-widest text-primary">{family.inviteCode}</span>
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        className="h-7 px-2"
+                        onClick={() => navigator.clipboard.writeText(family.inviteCode)}
+                      >
+                        <Copy className="w-3 h-3 mr-1" /> Copy
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="text-sm text-muted-foreground max-w-xs">
+                      Create a primary profile first to generate your own family invite code.
+                    </div>
+                  )}
+
+                  <div className="hidden sm:block w-px h-12 bg-border"></div>
+                  
+                  <div className="flex-1 space-y-2">
+                    <h4 className="text-xs font-semibold text-foreground">Have an invite code? Join a family</h4>
+                    <div className="flex gap-2 max-w-sm">
+                      <Input 
+                        placeholder="Enter 6-digit code" 
+                        className="h-9 font-mono uppercase text-sm" 
+                        value={joinCode} 
+                        onChange={(e) => setJoinCode(e.target.value.toUpperCase())} 
+                      />
+                      <Button 
+                        className="h-9" 
+                        onClick={handleJoin} 
+                        disabled={isJoining || !joinCode}
+                      >
+                        {isJoining ? 'Joining...' : 'Join'}
+                      </Button>
+                    </div>
                   </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground animate-pulse">
-                    Initializing your unique family code...
-                  </p>
-                )}
+                </div>
               </div>
             </Card>
           </motion.div>
@@ -239,14 +282,11 @@ export default function ProfilesPage() {
                       />
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
                       <label className="text-xs font-medium text-foreground">Date of Birth</label>
-                      <Input 
-                        type="date"
-                        value={newProfile.dateOfBirth}
-                        onChange={e => setNewProfile({...newProfile, dateOfBirth: e.target.value})}
-                        required
-                        className="h-8 text-sm"
+                      <DateSelector 
+                        value={newProfile.dateOfBirth} 
+                        onChange={(v) => setNewProfile({...newProfile, dateOfBirth: v})} 
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -264,6 +304,16 @@ export default function ProfilesPage() {
                           <SelectItem value="other">Other</SelectItem>
                         </SelectContent>
                       </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-foreground">Email (Optional)</label>
+                      <Input 
+                        type="email"
+                        placeholder="email@example.com" 
+                        value={newProfile.email}
+                        onChange={e => setNewProfile({...newProfile, email: e.target.value})}
+                        className="h-8 text-sm"
+                      />
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-foreground">Phone Number</label>

@@ -4,21 +4,42 @@ import React, { useState, useEffect } from 'react';
 import {
   Pill, Clock, CheckCircle2, XCircle, AlertTriangle,
   Plus, ChevronDown, Sun, Sunrise, Sunset, Moon, Flame,
-  ShieldAlert, Loader2, X
+  Pencil, Trash2,
+  ShieldAlert, Loader2, X, Bell, Package, RefreshCcw, CalendarRange
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
 import { toast } from 'sonner';
-import { useMedicationStore, useProfileStore, useActivityStore } from '@/lib/store';
+import { useMedicationStore, useProfileStore, useActivityStore, useMedicationInventoryStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import type { TimeOfDay, Medication, MedicationLog } from '@/lib/types';
 import Image from 'next/image';
 import { formatProfileName } from '@/lib/utils';
+
+const COMMON_MEDICINES = [
+  "Dolo 650", "Paracetamol 500mg", "Telma 40", "Pan 40", 
+  "Metformin 500mg", "Thyronorm 50mcg", "Allegra 120mg", 
+  "Amlodipine 5mg", "Atorvastatin 10mg", "Azithromycin 500mg", 
+  "Calpol 500mg", "Cetirizine 10mg", "Ecosprin 75", 
+  "Pantocid DSR", "Shelcal 500", "Other"
+];
+
+const COMMON_DOSAGES = [
+  "1 Tablet", "1/2 Tablet", "2 Tablets", "1 Capsule", 
+  "5 ml", "10 ml", "15 ml", "1 Sachet", "1 Drop", "2 Drops", "Other"
+];
+
+const COMMON_PURPOSES = [
+  "Fever & Pain", "Blood Pressure", "Diabetes", "Acidity / GERD", 
+  "Thyroid", "Cholesterol", "Allergies", "Antibiotic", 
+  "Calcium / Vitamins", "Heart Health", "Other"
+];
 
 const timeIcons: Record<TimeOfDay, { icon: React.ElementType; label: string; color: string }> = {
   morning: { icon: Sunrise, label: 'Morning', color: '#F59E0B' },
@@ -28,16 +49,26 @@ const timeIcons: Record<TimeOfDay, { icon: React.ElementType; label: string; col
 };
 
 function MedicineCard({
-  medication, logs, onToggle,
+  medication, logs, onToggle, onEdit, onDelete
 }: {
   medication: Medication;
   logs: any[];
   onToggle: (medId: string, timeOfDay: TimeOfDay) => void;
+  onEdit?: (medication: Medication) => void;
+  onDelete?: (medId: string) => void;
 }) {
+  const { getInventory, refill } = useMedicationInventoryStore();
+  const inventory = getInventory(medication.id);
+
   return (
-    <Card className="card-healthcare">
+    <Card className="card-healthcare relative overflow-hidden">
+      {inventory?.remindersEnabled && (
+        <div className="absolute top-0 right-0 p-1.5 bg-primary/10 rounded-bl-lg">
+          <Bell className="w-3.5 h-3.5 text-primary" />
+        </div>
+      )}
       <CardContent className="p-4">
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between pr-4">
           <div className="flex-1">
             <h4 className="text-sm font-semibold text-foreground">{medication.name}</h4>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -48,6 +79,18 @@ function MedicineCard({
             )}
             {medication.instructions && (
               <p className="text-[11px] text-primary mt-1">📝 {medication.instructions}</p>
+            )}
+          </div>
+          <div className="flex flex-col gap-1">
+            {onEdit && (
+              <Button variant="ghost" size="icon" onClick={() => onEdit(medication)} className="h-6 w-6 text-muted-foreground hover:text-foreground">
+                <Pencil className="w-3.5 h-3.5" />
+              </Button>
+            )}
+            {onDelete && (
+              <Button variant="ghost" size="icon" onClick={() => onDelete(medication.id)} className="h-6 w-6 text-muted-foreground hover:text-red-600">
+                <Trash2 className="w-3.5 h-3.5" />
+              </Button>
             )}
           </div>
         </div>
@@ -80,27 +123,126 @@ function MedicineCard({
             );
           })}
         </div>
+
+        {inventory && (
+          <div className={cn(
+            "mt-4 pt-3 border-t flex items-center justify-between",
+            inventory.remainingPills <= inventory.refillThreshold ? "text-red-600" : "text-muted-foreground"
+          )}>
+            <div className="flex items-center gap-1.5 text-xs">
+              <Package className="w-4 h-4" />
+              <span className="font-medium">
+                {inventory.remainingPills} pills left
+              </span>
+            </div>
+            {inventory.remainingPills <= inventory.refillThreshold && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="h-7 text-xs bg-red-500/10 hover:bg-red-500/20 text-red-600 px-2 font-semibold"
+                onClick={() => {
+                  refill(medication.id, inventory.totalPills);
+                  toast.success(`Refilled ${inventory.totalPills} pills!`);
+                }}
+              >
+                <RefreshCcw className="w-3.5 h-3.5 mr-1" /> Refill
+              </Button>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function WeeklyAdherenceHeatmap({ profiles, getLogsForProfileAndDate, medications }: any) {
+  const [days] = useState(() => {
+    return Array.from({ length: 7 }).map((_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() - (6 - i));
+      return { date: d.toISOString().split('T')[0], label: d.toLocaleDateString('en-US', { weekday: 'short' }) };
+    });
+  });
+
+  return (
+    <Card className="card-healthcare overflow-hidden mt-6 border-primary/10 bg-primary/5">
+      <CardContent className="p-4">
+        <div className="flex items-center gap-2 mb-4">
+          <CalendarRange className="w-4 h-4 text-primary" />
+          <h3 className="text-sm font-semibold text-foreground">7-Day Adherence Heatmap</h3>
+        </div>
+        <div className="space-y-4">
+          {profiles.map((profile: any) => {
+            const profileMeds = medications.filter((m: any) => m.profileId === profile.id && m.active);
+            if (profileMeds.length === 0) return null;
+            
+            return (
+              <div key={profile.id} className="flex items-center gap-3">
+                <Avatar className="w-6 h-6 border bg-background">
+                  <AvatarFallback className="text-[10px] font-medium">
+                    {formatProfileName(profile)[0]}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 flex gap-1">
+                  {days.map(({ date, label }) => {
+                    const logs = getLogsForProfileAndDate(profile.id, date);
+                    const totalDoses = profileMeds.reduce((sum: number, m: any) => sum + m.timesOfDay.length, 0);
+                    const takenDoses = logs.filter((l: any) => l.status === 'taken').length;
+                    
+                    let bg = "bg-muted/50 border border-border/50";
+                    if (totalDoses > 0) {
+                      const pct = takenDoses / totalDoses;
+                      if (pct === 1) bg = "bg-[#22C55E]";
+                      else if (pct > 0) bg = "bg-[#F59E0B]";
+                      else if (date !== new Date().toISOString().split('T')[0]) bg = "bg-[#9CA3AF]";
+                    }
+                    
+                    return (
+                      <div key={date} className="flex-1 flex flex-col items-center gap-1 group relative">
+                        <div className={cn("w-full h-8 rounded-sm transition-all", bg)} />
+                        <span className="text-[8px] text-muted-foreground uppercase">{label[0]}</span>
+                        
+                        {/* Tooltip */}
+                        <div className="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 bg-popover text-popover-foreground text-[10px] px-2 py-1 rounded shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none whitespace-nowrap z-10 transition-opacity">
+                          {date}: {takenDoses}/{totalDoses} taken
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </CardContent>
     </Card>
   );
 }
 
 export default function MedicationsPage() {
-  const { medications, medicationLogs, logMedication, getAdherenceForProfile, getStreakForProfile } = useMedicationStore();
+  const { medications, medicationLogs, logMedication, addMedication, updateMedication, deleteMedication, getAdherenceForProfile, getStreakForProfile, getLogsForProfileAndDate } = useMedicationStore();
   const { profiles } = useProfileStore();
   const [selectedProfileId, setSelectedProfileId] = useState<string>('all');
   const [mounted, setMounted] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
+  const [editingMedId, setEditingMedId] = useState<string | null>(null);
   const [showInteractions, setShowInteractions] = useState(false);
   const [isCheckingInteractions, setIsCheckingInteractions] = useState(false);
   const [interactionResults, setInteractionResults] = useState<any>(null);
   const [newMed, setNewMed] = useState({
     name: '',
+    customName: '',
     dosage: '',
-    frequency: 'Daily',
+    customDosage: '',
     purpose: '',
+    customPurpose: '',
+    frequency: 'Daily',
     timesOfDay: [] as TimeOfDay[],
-    profileId: ''
+    profileId: '',
+    totalPills: '',
+    refillThreshold: '10',
+    pillsPerDose: '1',
+    remindersEnabled: true
   });
   const today = new Date().toISOString().split('T')[0];
 
@@ -121,6 +263,7 @@ export default function MedicationsPage() {
     logMedication(medId, med.profileId, newStatus as any, today);
     
     if (newStatus === 'taken') {
+      useMedicationInventoryStore.getState().decrementPills(medId);
       const streak = getStreakForProfile(med.profileId);
       
       // Dispatch Activity
@@ -142,39 +285,116 @@ export default function MedicationsPage() {
       } else {
         toast.success('Dose logged! Great job.');
       }
+    } else if (newStatus === 'pending' || newStatus === 'skipped') {
+      useMedicationInventoryStore.getState().incrementPills(medId);
     }
   };
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMed.name || newMed.timesOfDay.length === 0) return;
+    const finalName = newMed.name === 'Other' ? newMed.customName : newMed.name;
+    const finalDosage = newMed.dosage === 'Other' ? newMed.customDosage : newMed.dosage;
+    const finalPurpose = newMed.purpose === 'Other' ? newMed.customPurpose : newMed.purpose;
     
-    // We update the store directly
-    useMedicationStore.setState(state => ({
-      medications: [...state.medications, {
-        id: `med-${Date.now()}`,
-        profileId: newMed.profileId,
-        name: newMed.name,
-        dosage: newMed.dosage || '1 unit',
+    if (!finalName || newMed.timesOfDay.length === 0) return;
+    
+    if (editingMedId) {
+      await updateMedication(editingMedId, {
+        name: finalName,
+        dosage: finalDosage || '1 unit',
         frequency: newMed.frequency,
         timesOfDay: newMed.timesOfDay,
-        purpose: newMed.purpose,
+        purpose: finalPurpose,
+        profileId: newMed.profileId,
+      });
+      
+      if (newMed.totalPills && Number(newMed.totalPills) > 0) {
+        useMedicationInventoryStore.getState().setInventory(editingMedId, {
+          totalPills: Number(newMed.totalPills),
+          remainingPills: Number(newMed.totalPills),
+          refillThreshold: Number(newMed.refillThreshold) || 5,
+          pillsPerDose: Number(newMed.pillsPerDose) || 1,
+          remindersEnabled: newMed.remindersEnabled
+        });
+      }
+      toast.success('Medication updated successfully');
+    } else {
+      const tempId = `med-${Date.now()}`;
+      await addMedication({
+        id: tempId,
+        profileId: newMed.profileId,
+        name: finalName,
+        dosage: finalDosage || '1 unit',
+        frequency: newMed.frequency,
+        timesOfDay: newMed.timesOfDay,
+        purpose: finalPurpose,
         active: true,
         startDate: new Date().toISOString(),
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-      }]
-    }));
+      });
+      
+      if (newMed.totalPills && Number(newMed.totalPills) > 0) {
+        useMedicationInventoryStore.getState().setInventory(tempId, {
+          totalPills: Number(newMed.totalPills),
+          remainingPills: Number(newMed.totalPills),
+          refillThreshold: Number(newMed.refillThreshold) || 5,
+          pillsPerDose: Number(newMed.pillsPerDose) || 1,
+          remindersEnabled: newMed.remindersEnabled
+        });
+      }
+      toast.success('Medication added successfully');
+    }
     
     setIsAdding(false);
+    setEditingMedId(null);
     setNewMed({
       name: '',
+      customName: '',
       dosage: '',
-      frequency: 'Daily',
+      customDosage: '',
       purpose: '',
+      customPurpose: '',
+      frequency: 'Daily',
       timesOfDay: [],
-      profileId: profiles[0]?.id || ''
+      profileId: profiles[0]?.id || '',
+      totalPills: '',
+      refillThreshold: '10',
+      pillsPerDose: '1',
+      remindersEnabled: true
     });
+  };
+
+  const handleEdit = (med: Medication) => {
+    const inventory = useMedicationInventoryStore.getState().getInventory(med.id);
+    const isNameCommon = COMMON_MEDICINES.includes(med.name);
+    const isDosageCommon = COMMON_DOSAGES.includes(med.dosage || '');
+    const isPurposeCommon = COMMON_PURPOSES.includes(med.purpose || '');
+
+    setNewMed({
+      name: isNameCommon ? med.name : 'Other',
+      customName: isNameCommon ? '' : med.name,
+      dosage: isDosageCommon ? (med.dosage || '') : 'Other',
+      customDosage: isDosageCommon ? '' : (med.dosage || ''),
+      purpose: isPurposeCommon ? (med.purpose || '') : 'Other',
+      customPurpose: isPurposeCommon ? '' : (med.purpose || ''),
+      frequency: med.frequency || 'Daily',
+      timesOfDay: med.timesOfDay,
+      profileId: med.profileId,
+      totalPills: inventory ? String(inventory.totalPills) : '',
+      refillThreshold: inventory ? String(inventory.refillThreshold) : '10',
+      pillsPerDose: inventory ? String(inventory.pillsPerDose) : '1',
+      remindersEnabled: inventory ? inventory.remindersEnabled : true
+    });
+    setEditingMedId(med.id);
+    setIsAdding(true);
+  };
+
+  const handleDelete = async (medId: string) => {
+    if (confirm('Are you sure you want to delete this medication?')) {
+      await deleteMedication(medId);
+      toast.success('Medication deleted');
+    }
   };
 
   const handleCheckInteractions = async () => {
@@ -222,7 +442,7 @@ export default function MedicationsPage() {
     <div className="space-y-6 animate-fade-in">
       {/* Today's summary */}
       <Card className="card-healthcare overflow-hidden">
-        <div className="h-1" style={{ background: overallAdherence >= 80 ? 'linear-gradient(90deg, #22C55E, #14B8A6)' : 'linear-gradient(90deg, #F59E0B, #EF4444)' }} />
+        <div className="h-1" style={{ background: overallAdherence >= 80 ? 'linear-gradient(90deg, #22C55E, #14B8A6)' : overallAdherence > 0 ? 'linear-gradient(90deg, #F59E0B, #FCD34D)' : 'linear-gradient(90deg, #9CA3AF, #D1D5DB)' }} />
         <CardContent className="p-5">
           <div className="flex items-center justify-between">
             <div>
@@ -242,7 +462,7 @@ export default function MedicationsPage() {
                 <path
                   d="M18 2.0845a 15.9155 15.9155 0 0 1 0 31.831a 15.9155 15.9155 0 0 1 0 -31.831"
                   fill="none"
-                  stroke={overallAdherence >= 80 ? '#22C55E' : overallAdherence >= 50 ? '#F59E0B' : '#EF4444'}
+                  stroke={overallAdherence >= 80 ? '#22C55E' : overallAdherence >= 50 ? '#F59E0B' : '#9CA3AF'}
                   strokeWidth="3"
                   strokeDasharray={`${overallAdherence}, 100`}
                   strokeLinecap="round"
@@ -255,6 +475,13 @@ export default function MedicationsPage() {
           </div>
         </CardContent>
       </Card>
+      
+      {/* 7-Day Adherence Heatmap */}
+      <WeeklyAdherenceHeatmap 
+        profiles={filteredProfiles} 
+        getLogsForProfileAndDate={getLogsForProfileAndDate} 
+        medications={medications} 
+      />
 
       {/* Profile filter */}
       <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 lg:mx-0 lg:px-0">
@@ -307,8 +534,8 @@ export default function MedicationsPage() {
         <Card className="card-healthcare border-primary/20 shadow-md animate-in slide-in-from-top-4">
           <CardHeader className="pb-3 border-b border-border bg-muted/20">
             <CardTitle className="text-sm font-semibold flex items-center justify-between">
-              <span className="flex items-center gap-2"><Pill className="w-4 h-4 text-primary" /> Add New Medicine</span>
-              <button onClick={() => setIsAdding(false)} className="text-muted-foreground hover:text-foreground">
+              <span className="flex items-center gap-2"><Pill className="w-4 h-4 text-primary" /> {editingMedId ? 'Edit Medicine' : 'Add New Medicine'}</span>
+              <button onClick={() => { setIsAdding(false); setEditingMedId(null); }} className="text-muted-foreground hover:text-foreground">
                 <XCircle className="w-4 h-4" />
               </button>
             </CardTitle>
@@ -338,38 +565,100 @@ export default function MedicationsPage() {
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Medicine Name</label>
-                    <Input 
-                      placeholder="e.g. Telma 40" 
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-muted-foreground block">Medicine Name</label>
+                    <Select
                       value={newMed.name}
-                      onChange={e => setNewMed({...newMed, name: e.target.value})}
-                      required
-                    />
+                      onValueChange={val => setNewMed({...newMed, name: val})}
+                    >
+                      <SelectTrigger className="h-9">
+                        <SelectValue placeholder="Select medicine" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {COMMON_MEDICINES.map(m => (
+                          <SelectItem key={m} value={m}>{m}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {newMed.name === 'Other' && (
+                      <Input 
+                        placeholder="Please specify medicine name" 
+                        value={newMed.customName}
+                        onChange={e => setNewMed({...newMed, customName: e.target.value})}
+                        required
+                        className="mt-2 h-9"
+                      />
+                    )}
                   </div>
-                  <div>
-                    <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Dosage</label>
-                    <Input 
-                      placeholder="e.g. 1 Tablet" 
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-muted-foreground block">Dosage</label>
+                    <Select
                       value={newMed.dosage}
-                      onChange={e => setNewMed({...newMed, dosage: e.target.value})}
-                    />
+                      onValueChange={val => setNewMed({...newMed, dosage: val})}
+                    >
+                      <SelectTrigger className="h-9">
+                        <SelectValue placeholder="Select dosage" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {COMMON_DOSAGES.map(d => (
+                          <SelectItem key={d} value={d}>{d}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {newMed.dosage === 'Other' && (
+                      <Input 
+                        placeholder="Please specify dosage" 
+                        value={newMed.customDosage}
+                        onChange={e => setNewMed({...newMed, customDosage: e.target.value})}
+                        className="mt-2 h-9"
+                      />
+                    )}
                   </div>
-                  <div>
-                    <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Purpose</label>
-                    <Input 
-                      placeholder="e.g. Blood Pressure" 
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-muted-foreground block">Purpose</label>
+                    <Select
                       value={newMed.purpose}
-                      onChange={e => setNewMed({...newMed, purpose: e.target.value})}
-                    />
+                      onValueChange={val => setNewMed({...newMed, purpose: val})}
+                    >
+                      <SelectTrigger className="h-9">
+                        <SelectValue placeholder="Select purpose" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {COMMON_PURPOSES.map(p => (
+                          <SelectItem key={p} value={p}>{p}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {newMed.purpose === 'Other' && (
+                      <Input 
+                        placeholder="Please specify purpose" 
+                        value={newMed.customPurpose}
+                        onChange={e => setNewMed({...newMed, customPurpose: e.target.value})}
+                        className="mt-2 h-9"
+                      />
+                    )}
                   </div>
                   <div>
                     <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Frequency</label>
-                    <Input 
-                      placeholder="e.g. Daily" 
+                    <Select
                       value={newMed.frequency}
-                      onChange={e => setNewMed({...newMed, frequency: e.target.value})}
-                    />
+                      onValueChange={val => setNewMed({...newMed, frequency: val})}
+                    >
+                      <SelectTrigger className="h-9">
+                        <SelectValue placeholder="Select frequency" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Daily">Daily</SelectItem>
+                        <SelectItem value="Twice Daily">Twice Daily</SelectItem>
+                        <SelectItem value="Thrice Daily">Thrice Daily</SelectItem>
+                        <SelectItem value="Weekly">Weekly</SelectItem>
+                        <SelectItem value="As Needed">As Needed</SelectItem>
+                        <SelectItem value="Every 4 Hours">Every 4 Hours</SelectItem>
+                        <SelectItem value="Every 6 Hours">Every 6 Hours</SelectItem>
+                        <SelectItem value="Every 8 Hours">Every 8 Hours</SelectItem>
+                        <SelectItem value="Every 12 Hours">Every 12 Hours</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
 
@@ -400,6 +689,70 @@ export default function MedicationsPage() {
                       );
                     })}
                   </div>
+                </div>
+
+                <div className="pt-2 border-t">
+                  <h4 className="text-xs font-semibold text-foreground mb-2 flex items-center gap-1.5">
+                    <Package className="w-3.5 h-3.5" /> Inventory & Refills (Optional)
+                  </h4>
+                  <div className="grid sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="text-[10px] font-medium text-muted-foreground mb-1 block">Total Pills</label>
+                      <Input 
+                        type="number"
+                        min="0"
+                        placeholder="e.g. 30" 
+                        value={newMed.totalPills}
+                        onChange={e => setNewMed({...newMed, totalPills: e.target.value})}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-medium text-muted-foreground mb-1 block">Low Alert At</label>
+                      <Input 
+                        type="number"
+                        min="0"
+                        placeholder="e.g. 5" 
+                        value={newMed.refillThreshold}
+                        onChange={e => setNewMed({...newMed, refillThreshold: e.target.value})}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-medium text-muted-foreground mb-1 block">Pills Per Dose</label>
+                      <Input 
+                        type="number"
+                        min="0"
+                        placeholder="e.g. 1" 
+                        value={newMed.pillsPerDose}
+                        onChange={e => setNewMed({...newMed, pillsPerDose: e.target.value})}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between p-3 bg-primary/5 border border-primary/10 rounded-lg mt-2">
+                  <div className="flex items-center gap-2">
+                    <Bell className="w-4 h-4 text-primary" />
+                    <div>
+                      <p className="text-xs font-semibold text-foreground">Smart Reminders</p>
+                      <p className="text-[10px] text-muted-foreground">Send SMS & Push notifications when dose is due</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setNewMed({...newMed, remindersEnabled: !newMed.remindersEnabled})}
+                    className={cn(
+                      "w-10 h-5 rounded-full transition-colors relative",
+                      newMed.remindersEnabled ? "bg-primary" : "bg-muted"
+                    )}
+                  >
+                    <div className={cn(
+                      "absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform",
+                      newMed.remindersEnabled ? "left-5" : "left-0.5"
+                    )} />
+                  </button>
                 </div>
               </div>
 
@@ -462,6 +815,8 @@ export default function MedicationsPage() {
                     medication={med}
                     logs={todayLogs}
                     onToggle={handleToggle}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
                   />
                 );
               })}

@@ -24,6 +24,57 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'ABHA is not linked to this profile.' }, { status: 400 });
     }
 
+    if (process.env.ABDM_CLIENT_ID && process.env.ABDM_CLIENT_SECRET) {
+      const sessionRes = await fetch('https://dev.abdm.gov.in/gateway/v0.5/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clientId: process.env.ABDM_CLIENT_ID,
+          clientSecret: process.env.ABDM_CLIENT_SECRET
+        })
+      });
+      
+      if (sessionRes.ok) {
+        const sessionData = await sessionRes.json();
+        const hiuRes = await fetch('https://dev.abdm.gov.in/gateway/v0.5/health-information/cm/request', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${sessionData.accessToken}`,
+            'X-CM-ID': 'sbx'
+          },
+          body: JSON.stringify({
+            requestId: crypto.randomUUID(),
+            timestamp: new Date().toISOString(),
+            hiRequest: {
+              consent: { id: "mock_consent_id" },
+              dateRange: {
+                from: "2020-01-01T00:00:00.000Z",
+                to: new Date().toISOString()
+              },
+              dataPushUrl: process.env.NEXT_PUBLIC_APP_URL ? `${process.env.NEXT_PUBLIC_APP_URL}/api/abha/webhook` : "https://example.com/api/abha/webhook",
+              keyMaterial: {
+                cryptoAlg: "ECDH",
+                curve: "Curve25519",
+                dhPublicKey: {
+                  expiry: new Date(Date.now() + 86400000).toISOString(),
+                  parameters: "Curve25519/32byte random key",
+                  keyValue: "mockPublicKey"
+                },
+                nonce: "mockNonce"
+              }
+            }
+          })
+        });
+
+        if (!hiuRes.ok) {
+          console.error('ABDM HIU Error:', await hiuRes.text());
+        }
+      }
+    }
+
+    // Since real ABDM health record retrieval is completely asynchronous (FHIR JSON pushed via webhook with ECDH encryption),
+    // and can take minutes, we generate a mock document for immediate frontend rendering to simulate the outcome.
     // Generate a Mock Digital Health Record (Text format) simulating FHIR data
     const mockReportContent = `
 APOLLO HOSPITALS - DIGITAL HEALTH RECORD

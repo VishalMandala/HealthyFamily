@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Menu, Sun, Moon, ChevronDown } from 'lucide-react';
+import { Menu, Sun, Moon, ChevronDown, Bell } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useUIStore, useAuthStore } from '@/lib/store';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -18,6 +18,7 @@ function getPageTitle(pathname: string): string {
     '/doctor-dashboard/patients': 'Patients',
     '/doctor-dashboard/hospitals': 'Hospitals',
     '/doctor-dashboard/settings': 'Settings',
+    '/doctor-dashboard/telemedicine': 'Telemedicine',
   };
   return titles[pathname] || 'Doctor Portal';
 }
@@ -51,6 +52,13 @@ export function DoctorHeader() {
     );
   }
 
+  // Mock notifications for Phase 2
+  const notifications = [
+    { id: 1, title: 'New Patient Request', desc: 'John Doe requested to connect.', time: '10 min ago', unread: true },
+    { id: 2, title: 'Upcoming Consultation', desc: 'Video call with Jane Smith in 15 mins.', time: 'Just now', unread: true },
+  ];
+  const unreadCount = notifications.filter(n => n.unread).length;
+
   return (
     <header className="sticky top-0 z-30 h-16 border-b border-border bg-background/95 backdrop-blur-sm">
       <div className="flex items-center justify-between h-full px-6 lg:px-10">
@@ -68,6 +76,42 @@ export function DoctorHeader() {
 
         {/* Right: Actions */}
         <div className="flex items-center gap-1.5">
+          {/* Notifications */}
+          <DropdownMenu>
+            <DropdownMenuTrigger className="relative p-2.5 rounded-lg hover:bg-muted transition-colors touch-target">
+              <Bell className="w-[18px] h-[18px] text-muted-foreground" />
+              {unreadCount > 0 && (
+                <span className="absolute top-2 right-2.5 w-2 h-2 bg-red-500 rounded-full border-2 border-background" />
+              )}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-80 p-0">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-border/50 bg-muted/20">
+                <span className="font-semibold text-sm">Notifications</span>
+                <span className="text-xs text-primary cursor-pointer hover:underline">Mark all read</span>
+              </div>
+              <div className="max-h-[300px] overflow-y-auto">
+                {notifications.length > 0 ? (
+                  notifications.map(n => (
+                    <div key={n.id} className={`px-4 py-3 border-b border-border/50 hover:bg-muted/30 cursor-pointer transition-colors ${n.unread ? 'bg-primary/5' : ''}`}>
+                      <div className="flex justify-between items-start mb-1">
+                        <span className={`text-sm ${n.unread ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>{n.title}</span>
+                        <span className="text-[10px] text-muted-foreground whitespace-nowrap ml-2">{n.time}</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground line-clamp-2">{n.desc}</p>
+                    </div>
+                  ))
+                ) : (
+                  <div className="px-4 py-8 text-center text-sm text-muted-foreground">
+                    No new notifications
+                  </div>
+                )}
+              </div>
+              <div className="p-2 border-t border-border/50 bg-muted/20 text-center">
+                <button className="text-xs font-medium text-primary hover:underline">View All</button>
+              </div>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           {/* Theme toggle */}
           <button
             className="p-2.5 rounded-lg hover:bg-muted transition-colors touch-target"

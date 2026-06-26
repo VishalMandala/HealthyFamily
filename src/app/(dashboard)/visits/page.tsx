@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
 import { useVisitStore, useProfileStore, useDoctorStore, useFamilyStore, useAppointmentStore } from '@/lib/store';
@@ -55,7 +56,7 @@ function AddVisitForm({
   const { doctors } = useDoctorStore();
   const [form, setForm] = useState({
     profileId: profiles[0]?.id || '',
-    doctorId: '',
+    doctorId: 'none',
     visitDate: new Date().toISOString().split('T')[0],
     reason: '',
     diagnosis: '',
@@ -69,7 +70,7 @@ function AddVisitForm({
     if (!form.profileId) return;
     onSave({
       ...form,
-      doctorId: form.doctorId || undefined,
+      doctorId: form.doctorId === 'none' ? undefined : form.doctorId,
       followUpDate: form.followUpDate || undefined,
       prescriptionsGiven: [],
       testsOrdered: [],
@@ -103,30 +104,31 @@ function AddVisitForm({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div className="space-y-2">
             <label className="text-sm font-medium">Patient <span className="text-red-500">*</span></label>
-            <select
-              value={form.profileId}
-              onChange={(e) => setForm({ ...form, profileId: e.target.value })}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-              required
-            >
-              {profiles.map((p) => (
-                <option key={p.id} value={p.id}>{formatProfileName(p)}</option>
-              ))}
-            </select>
+            <Select value={form.profileId} onValueChange={(v) => v && setForm({ ...form, profileId: v })} required>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select a patient..." />
+              </SelectTrigger>
+              <SelectContent>
+                {profiles.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>{formatProfileName(p)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-2">
             <label className="text-sm font-medium">Doctor</label>
-            <select
-              value={form.doctorId}
-              onChange={(e) => setForm({ ...form, doctorId: e.target.value })}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-            >
-              <option value="">Select a doctor...</option>
-              {doctors.map((d) => (
-                <option key={d.id} value={d.id}>{d.name} — {d.specialization}</option>
-              ))}
-            </select>
+            <Select value={form.doctorId} onValueChange={(v) => v && setForm({ ...form, doctorId: v })}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select a doctor..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No specific doctor</SelectItem>
+                {doctors.map((d) => (
+                  <SelectItem key={d.id} value={d.id}>{d.name} — {d.specialization}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -141,15 +143,16 @@ function AddVisitForm({
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Status</label>
-              <select
-                value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value as VisitStatus })}
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-              >
-                {Object.entries(STATUS_STYLES).map(([value, { label }]) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
+              <Select value={form.status} onValueChange={(v) => v && setForm({ ...form, status: v as VisitStatus })}>
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(STATUS_STYLES).map(([value, { label }]) => (
+                    <SelectItem key={value} value={value}>{label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 

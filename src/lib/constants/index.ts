@@ -191,12 +191,49 @@ export const PREGNANCY_NUTRITION = [
   { nutrient: 'Vitamin C', foods: 'Amla, guava, orange, lemon, capsicum', importance: 'Boosts iron absorption and immunity', trimester: [1, 2, 3] },
 ] as const;
 
+// ── Trimester Specific Meal Plans ────────────────
+export const PREGNANCY_MEAL_PLANS = {
+  1: {
+    focus: 'Managing Nausea & Building Foundations',
+    meals: [
+      { time: 'Early Morning', meal: 'Dry toast, plain crackers, or a handful of roasted makhana (helps with morning sickness)' },
+      { time: 'Breakfast', meal: 'Oats upma with veggies OR Poha with peanuts OR Idli with mild sambar' },
+      { time: 'Mid-Morning', meal: 'Coconut water OR Fresh fruit bowl (apple, pomegranate) with a pinch of black salt' },
+      { time: 'Lunch', meal: '1-2 Roti, Dal, Palak paneer, and a small bowl of curd' },
+      { time: 'Evening Snack', meal: 'Roasted chana, mixed nuts (almonds, walnuts), or a cup of warm milk' },
+      { time: 'Dinner', meal: 'Light khichdi with ghee OR Veg pulao with cucumber raita' },
+    ]
+  },
+  2: {
+    focus: 'Bone Development & Energy Boost (The Golden Trimester)',
+    meals: [
+      { time: 'Early Morning', meal: 'Overnight soaked almonds (5-6) and walnuts (2) with warm milk' },
+      { time: 'Breakfast', meal: 'Ragi dosa with coconut chutney OR Veg stuffed paratha with curd' },
+      { time: 'Mid-Morning', meal: 'Amla juice OR Chaas (buttermilk) with roasted jeera' },
+      { time: 'Lunch', meal: '2 Roti, Rajma/Chhole, mixed veg sabzi, and a fresh salad (cucumber, beetroot)' },
+      { time: 'Evening Snack', meal: 'Sprouted moong chaat OR Paneer tikka / Boiled egg' },
+      { time: 'Dinner', meal: 'Multigrain roti with Dal tadka and a green leafy vegetable (Methi/Spinach)' },
+    ]
+  },
+  3: {
+    focus: 'Brain Growth & Final Weight Gain (Frequent, smaller meals)',
+    meals: [
+      { time: 'Early Morning', meal: 'Dates (2-3) and a handful of mixed seeds (pumpkin, flax)' },
+      { time: 'Breakfast', meal: 'Dalia (broken wheat) upma with lots of veggies OR Besan chilla' },
+      { time: 'Mid-Morning', meal: 'Fresh seasonal fruit (orange, sweet lime) OR Tender coconut water' },
+      { time: 'Lunch', meal: 'Brown rice/Roti, thick Dal, Bhindi sabzi, and a cup of curd' },
+      { time: 'Evening Snack', meal: 'Roasted makhana with ghee and a dash of pepper OR Vegetable soup' },
+      { time: 'Dinner', meal: 'Light and early: Oats khichdi OR Veg stew with a small portion of rice' },
+    ]
+  }
+} as const;
+
 // ── Pregnancy Baby Stages (with images and mother's experience) ──
 export const PREGNANCY_BABY_STAGES = [
   {
     week: 4,
     trimester: 1,
-    image: '/images/baby-week-4-3d.png',
+    image: '/images/size_poppy_seed.png',
     babySize: 'Poppy Seed',
     babyWeight: '< 1 gram',
     babyLength: '0.04 inches',
@@ -212,7 +249,7 @@ export const PREGNANCY_BABY_STAGES = [
   {
     week: 8,
     trimester: 1,
-    image: '/images/baby-week-8.png',
+    image: '/images/size_raspberry.png',
     babySize: 'Raspberry',
     babyWeight: '1 gram',
     babyLength: '0.6 inches',
@@ -228,7 +265,7 @@ export const PREGNANCY_BABY_STAGES = [
   {
     week: 12,
     trimester: 1,
-    image: '/images/baby-week-12-3d.png',
+    image: '/images/size_lime.png',
     babySize: 'Lime',
     babyWeight: '14 grams',
     babyLength: '2.1 inches',
@@ -244,7 +281,7 @@ export const PREGNANCY_BABY_STAGES = [
   {
     week: 16,
     trimester: 2,
-    image: '/images/baby-week-16.png',
+    image: '/images/size_avocado.png',
     babySize: 'Avocado',
     babyWeight: '100 grams',
     babyLength: '4.6 inches',
@@ -260,7 +297,7 @@ export const PREGNANCY_BABY_STAGES = [
   {
     week: 20,
     trimester: 2,
-    image: '/images/baby-week-20-3d.png',
+    image: '/images/size_banana.png',
     babySize: 'Banana',
     babyWeight: '300 grams',
     babyLength: '6.5 inches',
@@ -276,7 +313,7 @@ export const PREGNANCY_BABY_STAGES = [
   {
     week: 24,
     trimester: 2,
-    image: '/images/baby-week-24.png',
+    image: '/images/size_corn.png',
     babySize: 'Ear of Corn',
     babyWeight: '600 grams',
     babyLength: '11.8 inches',
@@ -292,7 +329,7 @@ export const PREGNANCY_BABY_STAGES = [
   {
     week: 28,
     trimester: 3,
-    image: '/images/baby-week-28-3d.png',
+    image: '/images/size_eggplant.png',
     babySize: 'Eggplant',
     babyWeight: '1 kg',
     babyLength: '14.8 inches',
@@ -308,7 +345,7 @@ export const PREGNANCY_BABY_STAGES = [
   {
     week: 32,
     trimester: 3,
-    image: '/images/baby-week-32.png',
+    image: '/images/size_squash.png',
     babySize: 'Squash',
     babyWeight: '1.7 kg',
     babyLength: '16.7 inches',
@@ -324,7 +361,7 @@ export const PREGNANCY_BABY_STAGES = [
   {
     week: 36,
     trimester: 3,
-    image: '/images/baby-week-36.png',
+    image: '/images/size_papaya.png',
     babySize: 'Papaya',
     babyWeight: '2.6 kg',
     babyLength: '18.7 inches',
@@ -340,7 +377,7 @@ export const PREGNANCY_BABY_STAGES = [
   {
     week: 40,
     trimester: 3,
-    image: '/images/baby-week-40-3d.png',
+    image: '/images/size_watermelon.png',
     babySize: 'Watermelon',
     babyWeight: '3.2-3.5 kg',
     babyLength: '20 inches',

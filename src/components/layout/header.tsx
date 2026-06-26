@@ -80,6 +80,9 @@ function getPageBreadcrumb(pathname: string): string | null {
 }
 
 import { useRouter } from 'next/navigation';
+import { useProfileStore } from '@/lib/store';
+import { formatProfileName } from '@/lib/utils';
+import { AvatarImage } from '@/components/ui/avatar';
 
 export function Header() {
   const pathname = usePathname();
@@ -88,6 +91,10 @@ export function Header() {
   const { notifications } = useNotificationStore();
   const { markAllAsRead } = useNotificationStore();
   const { user, logout } = useAuthStore();
+  const { profiles } = useProfileStore();
+
+  const primaryProfile = profiles.length > 0 ? profiles[0] : null;
+  const displayName = primaryProfile ? formatProfileName(primaryProfile) : user?.name;
 
   const handleLogout = async () => {
     await logout();
@@ -102,8 +109,8 @@ export function Header() {
   const pageTitle = getPageTitle(pathname);
   const breadcrumb = getPageBreadcrumb(pathname);
 
-  const initials = user?.name
-    ? user.name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
+  const initials = displayName
+    ? displayName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
     : 'U';
 
   if (!mounted) {
@@ -203,23 +210,26 @@ export function Header() {
           <DropdownMenu>
             <DropdownMenuTrigger className="flex items-center gap-2.5 p-1.5 rounded-lg hover:bg-muted transition-colors touch-target">
               <Avatar className="w-8 h-8">
+                {primaryProfile?.avatarUrl && (
+                  <AvatarImage src={primaryProfile.avatarUrl} alt={displayName} />
+                )}
                 <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">
                   {initials}
                 </AvatarFallback>
               </Avatar>
-              <span className="hidden md:block text-sm font-semibold text-foreground">{user?.name}</span>
+              <span className="hidden md:block text-sm font-semibold text-foreground">{displayName}</span>
               <ChevronDown className="hidden md:block w-3.5 h-3.5 text-muted-foreground" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel>
                 <div className="flex flex-col">
-                  <span className="text-sm font-medium">{user?.name}</span>
+                  <span className="text-sm font-medium">{displayName}</span>
                   <span className="text-xs text-muted-foreground">{user?.email}</span>
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
-                <DropdownMenuItem onClick={() => router.push('/profiles')} className="cursor-pointer">
+                <DropdownMenuItem onClick={() => router.push(`/profiles/${primaryProfile?.id || ''}`)} className="cursor-pointer">
                   Profile
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.push('/settings')} className="cursor-pointer">

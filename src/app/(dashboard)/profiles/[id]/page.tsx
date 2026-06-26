@@ -159,29 +159,115 @@ export default function ProfileDashboardPage() {
 
   const handleExport = () => {
     try {
-      const data = {
-        profile,
-        medications: meds,
-        appointments: apts,
-        conditions: profile.conditions,
-        allergies: profile.allergies
-      };
-      
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.style.display = 'none';
-      a.href = url;
-      a.download = `${formatProfileName(profile).replace(/\s+/g, '_')}_Health_Summary.json`;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => {
-        document.body.removeChild(a);
-        window.URL.revokeObjectURL(url);
-      }, 100);
+      import('jspdf').then(({ default: jsPDF }) => {
+        import('jspdf-autotable').then(({ default: autoTable }) => {
+          const doc = new jsPDF();
+          const pName = formatProfileName(profile);
+
+          // Header
+          doc.setFontSize(20);
+          doc.setTextColor(41, 128, 185); // Blue
+          doc.text('HealthyFamily Medical Summary', 14, 22);
+          
+          doc.setFontSize(10);
+          doc.setTextColor(100);
+          doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, 30);
+          doc.text('Confidential Document', 160, 30);
+
+          // Patient Demographics
+          doc.setDrawColor(200);
+          doc.line(14, 35, 196, 35);
+          
+          doc.setFontSize(12);
+          doc.setTextColor(40);
+          doc.text(`Patient Name: ${pName}`, 14, 45);
+          doc.text(`Date of Birth: ${profile.dateOfBirth} (${age} yrs)`, 14, 52);
+          doc.text(`Gender: ${profile.gender}`, 14, 59);
+          doc.text(`Blood Group: ${profile.bloodGroup}`, 120, 45);
+          if (profile.phone) doc.text(`Phone: ${profile.phone}`, 120, 52);
+          if (profile.abhaNumber) doc.text(`ABHA ID: ${profile.abhaNumber}`, 120, 59);
+
+          // Emergency Info
+          doc.setFontSize(14);
+          doc.setTextColor(192, 57, 43); // Red
+          doc.text('Emergency Information', 14, 75);
+          
+          doc.setFontSize(10);
+          doc.setTextColor(0);
+          const allergiesText = profile.allergies && profile.allergies.length > 0 
+            ? profile.allergies.map(a => a.name).join(', ') 
+            : 'None reported';
+          doc.text(`Allergies: ${allergiesText}`, 14, 83);
+
+          const conditionsText = profile.conditions && profile.conditions.length > 0
+            ? profile.conditions.map(c => c.name).join(', ')
+            : 'None reported';
+          doc.text(`Chronic Conditions: ${conditionsText}`, 14, 90);
+
+          let startY = 100;
+
+          // Medications Table
+          if (meds.length > 0) {
+            doc.setFontSize(14);
+            doc.setTextColor(41, 128, 185);
+            doc.text('Active Medications', 14, startY);
+            
+            const tableData = meds.map(m => [
+              m.name,
+              m.dosage,
+              m.frequency,
+              m.prescribedBy || 'N/A'
+            ]);
+
+            autoTable(doc, {
+              startY: startY + 5,
+              head: [['Medication', 'Dosage', 'Frequency', 'Prescriber']],
+              body: tableData,
+              theme: 'striped',
+              headStyles: { fillColor: [41, 128, 185] }
+            });
+            
+            startY = (doc as any).lastAutoTable.finalY + 15;
+          }
+
+          // Appointments Table
+          if (apts.length > 0) {
+            doc.setFontSize(14);
+            doc.setTextColor(41, 128, 185);
+            doc.text('Upcoming Appointments', 14, startY);
+            
+            const aptData = apts.map(a => [
+              a.doctorName,
+              a.type,
+              new Date(a.date).toLocaleDateString(),
+              a.time
+            ]);
+
+            autoTable(doc, {
+              startY: startY + 5,
+              head: [['Doctor', 'Type', 'Date', 'Time']],
+              body: aptData,
+              theme: 'striped',
+              headStyles: { fillColor: [41, 128, 185] }
+            });
+          }
+
+          // Footer
+          const pageCount = doc.getNumberOfPages();
+          for(let i = 1; i <= pageCount; i++) {
+            doc.setPage(i);
+            doc.setFontSize(8);
+            doc.setTextColor(150);
+            doc.text(`Page ${i} of ${pageCount}`, 196 / 2, 285, { align: 'center' });
+            doc.text('Powered by HealthyFamily OS', 14, 285);
+          }
+
+          doc.save(`${pName.replace(/\s+/g, '_')}_Health_Summary.pdf`);
+        });
+      });
     } catch (e) {
       console.error("Export failed", e);
-      alert("Failed to export health data.");
+      alert("Failed to export PDF health data.");
     }
   };
 
@@ -199,6 +285,14 @@ export default function ProfileDashboardPage() {
               <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">
                 {age} yrs
               </Badge>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="h-7 px-3 text-xs ml-2 rounded-full font-medium"
+                onClick={() => setIsEditingProfile(true)}
+              >
+                Edit Profile
+              </Button>
             </div>
             <div className="flex items-center gap-3 mt-1 text-sm text-muted-foreground">
               <span className="capitalize">{profile.gender}</span>

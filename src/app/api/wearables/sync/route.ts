@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     // Verify connection exists
     const { data: connection } = await supabase
       .from('device_connections')
-      .select('id')
+      .select('id, provider_user_id')
       .eq('profile_id', profileId)
       .eq('provider', provider)
       .single();
@@ -29,10 +29,66 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Device not connected' }, { status: 400 });
     }
 
-    // Generate 30 days of mock data
+    const today = new Date();
+
+    // If Terra is configured and we have a Terra user ID, fetch real data
+    if (process.env.TERRA_DEV_ID && process.env.TERRA_API_KEY && connection.provider_user_id) {
+      const startDate = format(subDays(today, 30), 'yyyy-MM-dd');
+      const endDate = format(today, 'yyyy-MM-dd');
+      
+      const terraRes = await fetch(`https://api.tryterra.co/v2/daily?user_id=${connection.provider_user_id}&start_date=${startDate}&end_date=${endDate}`, {
+        headers: {
+          'dev-id': process.env.TERRA_DEV_ID,
+          'x-api-key': process.env.TERRA_API_KEY
+        }
+      });
+
+      if (terraRes.ok) {
+        const terraData = await terraRes.json();
+        const data = terraData.data;
+          const { createClient: createSupabaseClient } = await import('@supabase/supabase-js');
+          const supabaseAdmin = createSupabaseClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.SUPABASE_SERVICE_ROLE_KEY!
+          );
+
+          for (const item of data) {
+            const dateStr = item.metadata?.start_time?.split('T')[0];
+            if (!dateStr) continue;
+
+            await supabaseAdmin.from('fitness_daily').upsert({
+              profile_id: profileId,
+              date: dateStr,
+              steps: item.distance_data?.steps || 0,
+              calories_burned: item.calories_data?.net_activity_calories || 0,
+              active_minutes: item.active_durations_data?.activity_seconds ? Math.floor(item.active_durations_data.activity_seconds / 60) : 0,
+              distance_meters: item.distance_data?.distance_meters || 0,
+              floors_climbed: item.distance_data?.floors_climbed || 0,
+              avg_heart_rate: item.heart_rate_data?.summary?.avg_hr_bpm || null,
+              resting_heart_rate: item.heart_rate_data?.summary?.resting_hr_bpm || null,
+              heart_rate_max: item.heart_rate_data?.summary?.max_hr_bpm || null,
+              hrv_avg: item.heart_rate_data?.summary?.avg_hrv_rmssd || null,
+              spo2_avg: item.oxygen_data?.avg_saturation_percentage || null,
+              source: provider.toLowerCase(),
+              updated_at: new Date().toISOString()
+            }, { onConflict: 'profile_id, date' });
+          }
+
+        await supabase
+          .from('device_connections')
+          .update({ last_synced_at: new Date().toISOString() })
+          .eq('id', connection.id);
+
+        return NextResponse.json({ 
+          success: true, 
+          message: 'Successfully synced real data from Terra'
+        });
+      }
+    }
+
+    // Fallback: Generate 30 days of mock data
     const fitnessData = [];
     const sleepData = [];
-    const today = new Date();
 
     for (let i = 0; i < 30; i++) {
       const date = format(subDays(today, i), 'yyyy-MM-dd');
@@ -72,22 +128,28 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Upsert Fitness Data
-    const { error: fitnessError } = await supabase
+    const adminSupabase = supabase; // Fallback
+    const { createClient: createSupabaseClient } = await import('@supabase/supabase-js');
+    const supabaseAdmin = createSupabaseClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+
+    // Upsert Fitness Data using admin client
+    const { error: fitnessError } = await supabaseAdmin
       .from('fitness_daily')
       .upsert(fitnessData, { onConflict: 'profile_id, date' });
 
     if (fitnessError) throw fitnessError;
 
-    // Upsert Sleep Data (assuming we don't have unique constraint, we can just insert or we delete existing 30 days first)
-    // To be safe against duplicates, let's delete existing sleep records for this profile in the last 30 days
-    await supabase
+    // Delete existing sleep records using admin client
+    await supabaseAdmin
       .from('sleep_sessions')
       .delete()
       .eq('profile_id', profileId)
       .gte('date', format(subDays(today, 30), 'yyyy-MM-dd'));
 
-    const { error: sleepError } = await supabase
+    const { error: sleepError } = await supabaseAdmin
       .from('sleep_sessions')
       .insert(sleepData);
 

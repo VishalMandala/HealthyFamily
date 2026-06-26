@@ -5,23 +5,95 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Save, Loader2 } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Save, Loader2, Clock } from 'lucide-react';
 import { toast } from 'sonner';
-import { getDoctorSettings, updateDoctorProfile, updateDoctorFees } from '@/app/actions/doctorDashboard';
+import { getDoctorSettings, updateDoctorProfile, updateDoctorFees, updateDoctorWorkingHours } from '@/app/actions/doctorDashboard';
+
+const SPECIALIZATIONS = [
+  'General Practice',
+  'Cardiology',
+  'Dermatology',
+  'Endocrinology',
+  'Gastroenterology',
+  'Gynecology',
+  'Nephrology',
+  'Neurology',
+  'Oncology',
+  'Ophthalmology',
+  'Orthopedics',
+  'Otolaryngology (ENT)',
+  'Pediatrics',
+  'Psychiatry',
+  'Pulmonology',
+  'Radiology',
+  'Rheumatology',
+  'Urology',
+  'Anesthesiology',
+  'Emergency Medicine',
+  'Family Medicine',
+  'Internal Medicine',
+  'Obstetrics',
+  'Pathology',
+  'Physical Medicine & Rehabilitation',
+  'Plastic Surgery',
+  'General Surgery',
+  'Vascular Surgery',
+  'Dentistry',
+  'Ayurveda',
+  'Homeopathy',
+];
+
+const QUALIFICATIONS = [
+  'MBBS',
+  'MD',
+  'MS',
+  'DNB',
+  'DM',
+  'MCh',
+  'FRCS',
+  'MRCP',
+  'BDS',
+  'MDS',
+  'BAMS',
+  'BHMS',
+  'DO',
+  'PhD',
+  'MPH',
+  'MBA (Healthcare)',
+  'FCPS',
+  'DCH',
+  'DGO',
+  'DA',
+  'DMRD',
+];
+
+const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
 
 export default function DoctorSettingsPage() {
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingFees, setSavingFees] = useState(false);
+  const [savingHours, setSavingHours] = useState(false);
 
   // Form states
   const [name, setName] = useState('');
   const [specialization, setSpecialization] = useState('');
-  const [qualification, setQualification] = useState('');
+  const [qualifications, setQualifications] = useState<string[]>([]);
   const [bio, setBio] = useState('');
   const [initialFee, setInitialFee] = useState<number>(500);
   const [followupFee, setFollowupFee] = useState<number>(300);
+
+  const [workingHours, setWorkingHours] = useState<Record<string, { active: boolean; start: string; end: string }>>({
+    monday: { active: true, start: '09:00', end: '17:00' },
+    tuesday: { active: true, start: '09:00', end: '17:00' },
+    wednesday: { active: true, start: '09:00', end: '17:00' },
+    thursday: { active: true, start: '09:00', end: '17:00' },
+    friday: { active: true, start: '09:00', end: '17:00' },
+    saturday: { active: false, start: '10:00', end: '14:00' },
+    sunday: { active: false, start: '10:00', end: '14:00' },
+  });
 
   useEffect(() => {
     async function loadProfile() {
@@ -35,12 +107,30 @@ export default function DoctorSettingsPage() {
       setProfile(res.profile);
       setName(res.profile.name || '');
       setSpecialization(res.profile.specialization || '');
-      setQualification(res.profile.qualification || '');
+      setQualifications(res.profile.qualification ? res.profile.qualification.split(',').map((q: string) => q.trim()).filter(Boolean) : []);
       setBio(res.profile.bio || '');
       
       const fees = res.profile.consultation_fees || {};
       setInitialFee(fees.initial || 500);
       setFollowupFee(fees.followup || 300);
+      
+      if (res.profile.working_hours && Object.keys(res.profile.working_hours).length > 0) {
+        // Normalize saved data to our expected shape
+        const saved = res.profile.working_hours;
+        const normalized: Record<string, { active: boolean; start: string; end: string }> = {};
+        for (const day of DAYS) {
+          if (saved[day]) {
+            normalized[day] = {
+              active: saved[day].active ?? saved[day].isWorking ?? false,
+              start: saved[day].start ?? saved[day].startTime ?? '09:00',
+              end: saved[day].end ?? saved[day].endTime ?? '17:00',
+            };
+          } else {
+            normalized[day] = { active: false, start: '09:00', end: '17:00' };
+          }
+        }
+        setWorkingHours(normalized);
+      }
       
       setLoading(false);
     }
@@ -55,7 +145,7 @@ export default function DoctorSettingsPage() {
     const res = await updateDoctorProfile(profile.id, {
       name,
       specialization,
-      qualification,
+      qualification: qualifications.join(', '),
       bio,
     });
 
@@ -70,6 +160,12 @@ export default function DoctorSettingsPage() {
   const handleSaveFees = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile) return;
+
+    if (initialFee < 0 || followupFee < 0) {
+      toast.error('Consultation fees cannot be negative.');
+      return;
+    }
+
     setSavingFees(true);
 
     const res = await updateDoctorFees(profile.id, {
@@ -83,6 +179,40 @@ export default function DoctorSettingsPage() {
       toast.success('Consultation fees updated successfully!');
     }
     setSavingFees(false);
+  };
+
+  const handleSaveWorkingHours = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile) return;
+    setSavingHours(true);
+
+    // Normalize to the canonical shape that getDoctorAvailableSlots expects
+    const normalized: Record<string, { isWorking: boolean; startTime: string; endTime: string; active: boolean; start: string; end: string }> = {};
+    for (const day of DAYS) {
+      normalized[day] = {
+        // Canonical keys (for slot generation)
+        isWorking: workingHours[day].active,
+        startTime: workingHours[day].start,
+        endTime: workingHours[day].end,
+        // Also save the Settings-page keys (for loading back)
+        active: workingHours[day].active,
+        start: workingHours[day].start,
+        end: workingHours[day].end,
+      };
+    }
+
+    const res = await updateDoctorWorkingHours(normalized);
+    if (!res.success) {
+      toast.error('Failed to update working hours: ' + res.error);
+    } else {
+      toast.success('Working hours updated — your calendar and patient booking slots will reflect these changes.');
+    }
+    setSavingHours(false);
+  };
+
+  const handleFeeChange = (setter: React.Dispatch<React.SetStateAction<number>>) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = Number(e.target.value);
+    setter(val < 0 ? 0 : val);
   };
 
   if (loading) {
@@ -119,22 +249,50 @@ export default function DoctorSettingsPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="specialization">Specialization</Label>
-                <Input 
-                  id="specialization" 
-                  value={specialization} 
-                  onChange={(e) => setSpecialization(e.target.value)} 
-                  required 
-                />
+                <Select value={specialization} onValueChange={setSpecialization}>
+                  <SelectTrigger id="specialization">
+                    <SelectValue placeholder="Select specialization" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SPECIALIZATIONS.map(s => (
+                      <SelectItem key={s} value={s}>{s}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="qualification">Qualifications</Label>
-                <Input 
-                  id="qualification" 
-                  value={qualification} 
-                  onChange={(e) => setQualification(e.target.value)} 
-                  placeholder="e.g. MBBS, MD" 
-                  required 
-                />
+                <div className="flex flex-wrap gap-2 mb-2">
+                  {qualifications.map((q) => (
+                    <div key={q} className="bg-primary/10 text-primary text-xs font-semibold px-2 py-1 rounded-md flex items-center gap-1">
+                      {q}
+                      <button 
+                        type="button" 
+                        onClick={() => setQualifications(qualifications.filter(item => item !== q))}
+                        className="text-primary hover:text-primary/70"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <Select 
+                  value="" 
+                  onValueChange={(val) => {
+                    if (val && !qualifications.includes(val)) {
+                      setQualifications([...qualifications, val]);
+                    }
+                  }}
+                >
+                  <SelectTrigger id="qualification">
+                    <SelectValue placeholder="Add qualification..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {QUALIFICATIONS.filter(q => !qualifications.includes(q)).map(q => (
+                      <SelectItem key={q} value={q}>{q}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="bio">Professional Bio</Label>
@@ -166,8 +324,10 @@ export default function DoctorSettingsPage() {
                 <Input 
                   id="initial_fee" 
                   type="number" 
+                  min="0"
+                  step="1"
                   value={initialFee} 
-                  onChange={(e) => setInitialFee(Number(e.target.value))} 
+                  onChange={handleFeeChange(setInitialFee)} 
                   required 
                 />
               </div>
@@ -176,8 +336,10 @@ export default function DoctorSettingsPage() {
                 <Input 
                   id="followup_fee" 
                   type="number" 
+                  min="0"
+                  step="1"
                   value={followupFee} 
-                  onChange={(e) => setFollowupFee(Number(e.target.value))} 
+                  onChange={handleFeeChange(setFollowupFee)} 
                   required 
                 />
               </div>
@@ -185,6 +347,60 @@ export default function DoctorSettingsPage() {
                 {savingFees ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 Update Fees
               </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card className="card-healthcare md:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Clock className="w-5 h-5" /> Working Hours</CardTitle>
+            <CardDescription>Set your weekly availability. These hours directly control which appointment slots patients can book and are reflected in your calendar.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSaveWorkingHours} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                {DAYS.map((day) => (
+                  <div key={day} className={`flex flex-col gap-2 p-3 border rounded-lg transition-colors ${workingHours[day].active ? 'bg-primary/5 border-primary/20' : 'bg-muted/20 border-border'}`}>
+                    <div className="flex items-center justify-between">
+                      <Label className="capitalize font-semibold">{day}</Label>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input 
+                          type="checkbox" 
+                          checked={workingHours[day].active}
+                          onChange={(e) => setWorkingHours({...workingHours, [day]: {...workingHours[day], active: e.target.checked}})}
+                          className="sr-only peer"
+                        />
+                        <div className="w-9 h-5 bg-gray-300 rounded-full peer peer-checked:bg-primary transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full" />
+                      </label>
+                    </div>
+                    {workingHours[day].active ? (
+                      <div className="flex items-center gap-2 mt-1">
+                        <Input 
+                          type="time" 
+                          value={workingHours[day].start} 
+                          onChange={(e) => setWorkingHours({...workingHours, [day]: {...workingHours[day], start: e.target.value}})}
+                          className="px-2 h-8 text-xs"
+                        />
+                        <span className="text-muted-foreground text-xs">–</span>
+                        <Input 
+                          type="time" 
+                          value={workingHours[day].end} 
+                          onChange={(e) => setWorkingHours({...workingHours, [day]: {...workingHours[day], end: e.target.value}})}
+                          className="px-2 h-8 text-xs"
+                        />
+                      </div>
+                    ) : (
+                      <div className="text-xs text-muted-foreground py-1.5 mt-1 italic">Not available</div>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-end mt-4">
+                <Button type="submit" className="gap-2 w-full md:w-auto" disabled={savingHours}>
+                  {savingHours ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  Save Working Hours
+                </Button>
+              </div>
             </form>
           </CardContent>
         </Card>

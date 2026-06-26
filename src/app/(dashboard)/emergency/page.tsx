@@ -15,19 +15,30 @@ import { useProfileStore, useMedicationStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { formatProfileName } from '@/lib/utils';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 type SosState = 'idle' | 'countdown' | 'dispatching' | 'active';
 
 export default function EmergencyPage() {
   const { profiles } = useProfileStore();
   const { getMedicationsForProfile } = useMedicationStore();
-  const [selectedProfileId, setSelectedProfileId] = useState<string>('profile-1');
+  const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [sosState, setSosState] = useState<SosState>('idle');
   const [countdown, setCountdown] = useState(3);
   const [dispatchLogs, setDispatchLogs] = useState<string[]>([]);
   
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => { 
+    setMounted(true); 
+  }, []);
+
+  useEffect(() => {
+    if (profiles.length > 0 && !selectedProfileId) {
+      const primaryProfile = profiles.find(p => p.relationship === 'self') || profiles[0];
+      setSelectedProfileId(primaryProfile.id);
+    }
+  }, [profiles, selectedProfileId]);
 
   // Handle countdown
   useEffect(() => {
@@ -59,13 +70,33 @@ export default function EmergencyPage() {
     // Simulate sequence
     const addLog = (msg: string) => setDispatchLogs(prev => [...prev, msg]);
     
-    addLog("📍 Capturing precise GPS location...");
-    await new Promise(r => setTimeout(r, 800));
+    addLog("📍 Requesting precise GPS location...");
     
-    addLog("🌐 Establishing secure connection to WhatsApp API...");
-    await new Promise(r => setTimeout(r, 800));
+    let location: { latitude: number, longitude: number } | null = null;
     
-    addLog(`📲 Preparing alerts for ${profile.emergencyContacts.length} contacts...`);
+    try {
+      if ('geolocation' in navigator) {
+        const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 5000, enableHighAccuracy: true });
+        });
+        location = {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude
+        };
+        addLog("✅ Location acquired successfully.");
+      } else {
+        addLog("⚠️ Geolocation not supported by browser.");
+      }
+    } catch (err) {
+      addLog("⚠️ Failed to acquire location. Proceeding without GPS.");
+    }
+    
+    await new Promise(r => setTimeout(r, 500));
+    
+    addLog("🌐 Establishing secure connection to Dispatch Networks...");
+    await new Promise(r => setTimeout(r, 500));
+    
+    addLog(`📲 Preparing dual-channel alerts (SMS + WhatsApp) for ${profile.emergencyContacts.length} contacts...`);
     
     try {
       const res = await fetch('/api/emergency/sos', {
@@ -74,14 +105,21 @@ export default function EmergencyPage() {
         body: JSON.stringify({ 
           profileId: profile.id, 
           profileName: formatProfileName(profile),
-          contacts: profile.emergencyContacts 
+          contacts: profile.emergencyContacts,
+          location,
+          medicalInfo: {
+            bloodGroup: profile.bloodGroup,
+            allergies: profile.allergies.map(a => a.name),
+            conditions: profile.conditions.filter(c => c.status === 'active').map(c => c.name)
+          }
         })
       });
       if (!res.ok) throw new Error("Failed");
       
       const data = await res.json();
       data.dispatched.forEach((c: any) => {
-        addLog(`✅ WhatsApp Alert delivered to ${c.name} (${c.phone})`);
+        const channelName = c.channel === 'sms' ? 'SMS' : 'WhatsApp';
+        addLog(`✅ ${channelName} Alert delivered to ${c.name}`);
       });
       
       await new Promise(r => setTimeout(r, 1000));
@@ -121,21 +159,19 @@ export default function EmergencyPage() {
   return (
     <div className="space-y-6 animate-fade-in max-w-2xl mx-auto">
       {/* Profile selector */}
-      <div className="flex gap-2 overflow-x-auto pb-2">
-        {profiles.map((p) => (
-          <button
-            key={p.id}
-            onClick={() => setSelectedProfileId(p.id)}
-            className={cn(
-              'px-4 py-2 rounded-full text-sm font-medium transition-all whitespace-nowrap touch-target',
-              selectedProfileId === p.id
-                ? 'bg-[#EF4444] text-white'
-                : 'bg-muted text-muted-foreground hover:bg-muted/80'
-            )}
-          >
-            {formatProfileName(p).split(' ')[0]}
-          </button>
-        ))}
+      <div className="w-full max-w-md mx-auto mb-4">
+        <Select value={selectedProfileId || ''} onValueChange={setSelectedProfileId}>
+          <SelectTrigger className="w-full h-12 bg-background/50 backdrop-blur border-border rounded-xl font-semibold shadow-sm focus:ring-destructive/20">
+            <SelectValue placeholder="Select patient" />
+          </SelectTrigger>
+          <SelectContent className="rounded-xl">
+            {profiles.map((p) => (
+              <SelectItem key={p.id} value={p.id} className="py-2.5 cursor-pointer">
+                {formatProfileName(p)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* SOS Active Overlay & Map */}
@@ -196,14 +232,13 @@ export default function EmergencyPage() {
       {sosState === 'idle' && (
         <button 
           onClick={initiateSos}
-          className="w-full h-24 bg-gradient-to-r from-red-500 to-rose-600 rounded-2xl shadow-xl shadow-red-500/20 flex flex-col items-center justify-center border-b-4 border-red-700 hover:brightness-110 active:border-b-0 active:translate-y-1 transition-all group overflow-hidden relative"
+          className="w-full h-24 bg-destructive/10 dark:bg-destructive/20 rounded-2xl border-2 border-destructive/20 hover:border-destructive/40 hover:bg-destructive/15 active:translate-y-1 transition-all group overflow-hidden relative flex flex-col items-center justify-center mb-6"
         >
-          <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/diagonal-stripes.png')] opacity-10" />
           <div className="relative z-10 flex items-center gap-3">
-            <ShieldAlert className="w-8 h-8 text-white group-hover:scale-110 transition-transform" />
-            <span className="text-3xl font-black text-white tracking-widest uppercase drop-shadow-md">SOS Alert</span>
+            <ShieldAlert className="w-8 h-8 text-destructive group-hover:scale-110 transition-transform" />
+            <span className="text-3xl font-black text-destructive tracking-widest uppercase">SOS Alert</span>
           </div>
-          <span className="relative z-10 text-red-100 text-sm font-medium uppercase tracking-wider mt-1">Tap to notify all contacts</span>
+          <span className="relative z-10 text-destructive/80 text-sm font-medium uppercase tracking-wider mt-1">Tap to notify all contacts</span>
         </button>
       )}
 
@@ -250,21 +285,21 @@ export default function EmergencyPage() {
 
       {/* Emergency Card (Hidden when active) */}
       {sosState !== 'active' && (
-        <Card className="overflow-hidden border-2 border-[#EF4444]/30">
-        <div className="bg-[#EF4444] p-4 flex items-center gap-3">
-          <ShieldAlert className="w-8 h-8 text-white" />
+        <Card className="overflow-hidden border border-border shadow-sm bg-card">
+        <div className="bg-destructive/5 border-b border-destructive/10 p-4 flex items-center gap-3">
+          <ShieldAlert className="w-8 h-8 text-destructive" />
           <div>
-            <h2 className="text-lg font-bold text-white">EMERGENCY HEALTH CARD</h2>
-            <p className="text-sm text-white/80">Medical information for emergencies</p>
+            <h2 className="text-lg font-bold text-destructive uppercase tracking-wide">Emergency Health Card</h2>
+            <p className="text-sm text-muted-foreground">Medical information for emergencies</p>
           </div>
         </div>
 
         <CardContent className="p-0">
           {/* Patient Info */}
-          <div className="p-5 bg-[#EF4444]/5">
+          <div className="p-5 bg-muted/30">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-full bg-[#EF4444]/10 flex items-center justify-center">
-                <User className="w-8 h-8 text-[#EF4444]" />
+              <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center border border-destructive/20">
+                <User className="w-8 h-8 text-destructive" />
               </div>
               <div>
                 <h3 className="text-xl font-bold text-foreground">{formatProfileName(profile)}</h3>

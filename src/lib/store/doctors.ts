@@ -74,6 +74,7 @@ interface DoctorState {
   loading: boolean;
   initialize: () => Promise<void>;
   linkDoctorToFamily: (doctorId: string) => Promise<DoctorProfile | null>;
+  addCustomDoctor: (doctor: Partial<DoctorProfile>) => Promise<DoctorProfile | null>;
   updateDoctor: (id: string, updates: Partial<DoctorProfile>) => Promise<void>;
   deleteDoctor: (id: string) => Promise<void>;
   getDoctor: (id: string) => DoctorProfile | undefined;
@@ -188,6 +189,65 @@ export const useDoctorStore = create<DoctorState>()((set, get) => ({
         ? s.doctors 
         : [...s.doctors, newDoc] 
     }));
+    return newDoc;
+  },
+
+  addCustomDoctor: async (doctor) => {
+    const supabase = createClient();
+    
+    // 1. Get the current user's family
+    const { data: userData } = await supabase.auth.getUser();
+    if (!userData.user) return null;
+    
+    const { data: memberData } = await supabase
+      .from('family_members')
+      .select('family_id')
+      .eq('user_id', userData.user.id)
+      .eq('status', 'active')
+      .limit(1)
+      .single();
+      
+    if (!memberData?.family_id) return null;
+
+    // 2. Insert the custom doctor into doctors table with family_id set
+    const dbDoctor = doctorToDb(doctor);
+    dbDoctor.family_id = memberData.family_id;
+    // Generate an ID if needed or let DB handle it, but we can't easily generate UUID without a library if we don't have it imported.
+    // Actually, crypto.randomUUID() is available in modern browsers.
+    const customId = crypto.randomUUID();
+    dbDoctor.id = customId;
+
+    const { error } = await supabase
+      .from('doctors')
+      .insert(dbDoctor);
+
+    if (error) {
+      console.error('Error adding custom doctor:', JSON.stringify(error, null, 2), error);
+      return null;
+    }
+
+    // Now manually fetch it back to ensure we have the exact DB record
+    const { data: insertedDoc, error: fetchError } = await supabase
+      .from('doctors')
+      .select('*')
+      .eq('id', customId)
+      .single();
+      
+    if (fetchError || !insertedDoc) {
+      console.warn('Custom doctor inserted but could not be fetched back (RLS issue?):', fetchError);
+      // Construct a fallback doc
+      const fallbackDoc = {
+        ...dbDoctor,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
+      const newDoc = mapDbToDoctor(fallbackDoc);
+      set((s) => ({ doctors: [...s.doctors, newDoc] }));
+      return newDoc;
+    }
+
+    const newDoc = mapDbToDoctor(insertedDoc);
+    set((s) => ({ doctors: [...s.doctors, newDoc] }));
     return newDoc;
   },
 

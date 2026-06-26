@@ -5,10 +5,9 @@ export async function POST(req: NextRequest) {
   try {
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = await req.json();
 
-    // Demo Mode bypass
     if (!process.env.RAZORPAY_KEY_SECRET) {
-      console.warn("Razorpay key secret missing. Bypassing verification for DEMO MODE.");
-      return NextResponse.json({ success: true, isDemo: true });
+      console.error("Razorpay key secret missing. Payment verification unavailable.");
+      return NextResponse.json({ success: false, error: 'Payment verification unavailable' }, { status: 503 });
     }
 
     const secret = process.env.RAZORPAY_KEY_SECRET;

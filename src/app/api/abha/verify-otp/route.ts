@@ -5,9 +5,44 @@ export async function POST(req: NextRequest) {
   try {
     const { otp, txnId, profileId, abhaNumber } = await req.json();
 
-    // Mock verification: any 6 digit OTP works for Sandbox
     if (!otp || otp.length !== 6) {
-      return NextResponse.json({ error: 'Invalid OTP format. Use any 6 digits for testing.' }, { status: 400 });
+      return NextResponse.json({ error: 'Invalid OTP format. Must be 6 digits.' }, { status: 400 });
+    }
+
+    if (process.env.ABDM_CLIENT_ID && process.env.ABDM_CLIENT_SECRET) {
+      const sessionRes = await fetch('https://dev.abdm.gov.in/gateway/v0.5/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clientId: process.env.ABDM_CLIENT_ID,
+          clientSecret: process.env.ABDM_CLIENT_SECRET
+        })
+      });
+      if (!sessionRes.ok) throw new Error('Failed to get ABDM session token');
+      const sessionData = await sessionRes.json();
+
+      const confirmRes = await fetch('https://dev.abdm.gov.in/gateway/v0.5/users/auth/confirm', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${sessionData.accessToken}`,
+          'X-CM-ID': 'sbx'
+        },
+        body: JSON.stringify({
+          requestId: crypto.randomUUID(),
+          timestamp: new Date().toISOString(),
+          transactionId: txnId,
+          credential: {
+            authCode: otp
+          }
+        })
+      });
+
+      if (!confirmRes.ok) {
+        const errTxt = await confirmRes.text();
+        console.error('ABDM Confirm Error:', errTxt);
+        throw new Error('Failed to confirm OTP with ABDM Gateway');
+      }
     }
 
     // Initialize Supabase admin or service client to bypass RLS if needed, 

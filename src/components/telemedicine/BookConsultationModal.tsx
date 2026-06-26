@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Calendar, Clock, Video, Loader2, CheckCircle2, ChevronRight, Stethoscope, CreditCard, QrCode } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import Script from 'next/script';
+
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -81,22 +81,23 @@ export function BookConsultationModal({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ amount: 500 })
         });
+        if (!orderRes.ok) {
+          const errData = await orderRes.json();
+          toast.error(errData.error || 'Failed to initialize payment gateway.');
+          setSubmitting(false);
+          return;
+        }
+        
         const order = await orderRes.json();
 
         const options = {
-          key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_dummy',
+          key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '',
           amount: order.amount,
           currency: order.currency,
           name: 'HealthyFamily',
           description: 'Telemedicine Consultation',
           order_id: order.id,
           handler: async function (response: any) {
-            // Bypass verification in frontend if Demo
-            const isDemo = order.id.startsWith('order_mock_');
-            if (isDemo) {
-               processBooking('paid', 'razorpay', 'mock_payment_123');
-               return;
-            }
 
             const verifyRes = await fetch('/api/razorpay/verify', {
               method: 'POST',
@@ -168,9 +169,18 @@ export function BookConsultationModal({
     '14:00', '14:30', '15:00', '15:30', '16:00', '16:30'
   ];
 
+  // Load Razorpay script dynamically
+  useEffect(() => {
+    if (!document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]')) {
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.async = true;
+      document.head.appendChild(script);
+    }
+  }, []);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-      <Script src="https://checkout.razorpay.com/v1/checkout.js" />
       <motion.div
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}

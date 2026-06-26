@@ -4,9 +4,10 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Shield, Plus, CreditCard, ChevronRight, Copy, User,
-  Calendar, Building, TrendingUp, AlertCircle, Trash2, ShieldCheck, X
+  Calendar, Building, TrendingUp, AlertCircle, Trash2, ShieldCheck, X, ShoppingCart, ChevronDown
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -16,6 +17,7 @@ import { HealthInsurancePolicy, PolicyType } from '@/lib/types';
 import { differenceInDays } from 'date-fns';
 import { toast } from 'sonner';
 import { formatProfileName } from '@/lib/utils';
+import { useRouter } from 'next/navigation';
 
 const PROVIDERS = [
   'Star Health and Allied Insurance',
@@ -34,12 +36,27 @@ const PROVIDERS = [
   'Oriental Insurance'
 ];
 
+const PROVIDER_PLANS: Record<string, string[]> = {
+  'Star Health and Allied Insurance': ['Family Health Optima', 'Comprehensive Insurance', 'MediClassic', 'Senior Citizens Red Carpet', 'Young Star'],
+  'HDFC ERGO General Insurance': ['Optima Restore', 'My:Health Suraksha', 'Optima Secure'],
+  'ICICI Lombard': ['Health AdvantEdge', 'Complete Health Insurance', 'Health Booster'],
+  'Niva Bupa Health Insurance': ['ReAssure', 'Health Companion', 'Heartbeat'],
+  'Care Health Insurance': ['Care Supreme', 'Care Advantage', 'Care Senior'],
+  'Aditya Birla Health Insurance': ['Activ Health Platinum', 'Activ Assure Diamond', 'Activ Care'],
+  'Bajaj Allianz General Insurance': ['Health Guard', 'Silver Health', 'Tax Gain'],
+  'SBI General Insurance': ['Arogya Premier', 'Arogya Plus', 'Arogya Top Up'],
+  'Tata AIG General Insurance': ['Medicare', 'Medicare Premier', 'Medicare Protect'],
+  'Reliance General Insurance': ['Health Infinity', 'Health Gain', 'Health Wise'],
+};
+
 export default function InsuranceWalletPage() {
-  const { policies, addPolicy, deletePolicy } = useInsuranceStore();
+  const router = useRouter();
+  const { policies, addPolicy, updatePolicy, deletePolicy } = useInsuranceStore();
   const { profiles } = useProfileStore();
   
   const [mounted, setMounted] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
+  const [editingPolicyId, setEditingPolicyId] = useState<string | null>(null);
   const [newPolicy, setNewPolicy] = useState<Partial<HealthInsurancePolicy>>({
     type: 'family_floater',
     providerName: '',
@@ -51,6 +68,7 @@ export default function InsuranceWalletPage() {
   });
   const [selectedProfiles, setSelectedProfiles] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCustomPlan, setIsCustomPlan] = useState(false);
 
   useEffect(() => { setMounted(true); }, []);
   if (!mounted) return null;
@@ -68,16 +86,52 @@ export default function InsuranceWalletPage() {
         ...newPolicy,
         coveredMembers: selectedProfiles.map(id => ({ profileId: id }))
       };
-      await addPolicy(payload as any);
-      toast.success("Insurance Policy added to wallet!");
+      
+      if (editingPolicyId) {
+        await updatePolicy({ ...payload, id: editingPolicyId } as any);
+        toast.success("Insurance Policy updated successfully!");
+      } else {
+        await addPolicy(payload as any);
+        toast.success("Insurance Policy added to wallet!");
+      }
+      
       setShowAdd(false);
+      setEditingPolicyId(null);
       setNewPolicy({ type: 'family_floater', providerName: '', planName: '', policyNumber: '', coverageAmount: 500000, utilizedAmount: 0, status: 'active' });
       setSelectedProfiles([]);
     } catch (err: any) {
-      toast.error(err.message || "Failed to add policy");
+      toast.error(err.message || (editingPolicyId ? "Failed to update policy" : "Failed to add policy"));
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleEditClick = (policy: any) => {
+    setEditingPolicyId(policy.id);
+    setNewPolicy({
+      type: policy.type,
+      providerName: policy.providerName,
+      planName: policy.planName,
+      policyNumber: policy.policyNumber,
+      groupNumber: policy.groupNumber || '',
+      coverageAmount: policy.coverageAmount,
+      utilizedAmount: policy.utilizedAmount,
+      premiumAmount: policy.premiumAmount || undefined,
+      issueDate: policy.issueDate || '',
+      renewalDate: policy.renewalDate || '',
+      status: policy.status
+    });
+    
+    // Check if the plan is custom
+    if (!PROVIDER_PLANS[policy.providerName]?.includes(policy.planName)) {
+      setIsCustomPlan(true);
+    } else {
+      setIsCustomPlan(false);
+    }
+
+    const memberIds = policy.coveredMembers?.map((m: any) => m.profileId) || [];
+    setSelectedProfiles(memberIds);
+    setShowAdd(true);
   };
 
   const toggleProfile = (id: string) => {
@@ -107,15 +161,23 @@ export default function InsuranceWalletPage() {
             Manage your family's health insurance policies, track coverage limits, and easily access your digital cards.
           </p>
         </div>
-        <Button 
-          variant="default"
-          size="sm"
-          className="h-9 shadow-none rounded-md"
-          onClick={() => setShowAdd(true)}
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Add Policy
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger className="inline-flex items-center justify-center whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow hover:bg-primary/90 h-9 px-4 py-2 rounded-md">
+            <Plus className="w-4 h-4 mr-2" />
+            Add Policy
+            <ChevronDown className="w-4 h-4 ml-1 opacity-50" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuItem onClick={() => setShowAdd(true)} className="cursor-pointer">
+              <Plus className="w-4 h-4 mr-2 text-muted-foreground" />
+              Add Existing Policy
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => router.push('/insurance/marketplace')} className="cursor-pointer">
+              <ShoppingCart className="w-4 h-4 mr-2 text-muted-foreground" />
+              Buy New Policy
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {/* ── Add Policy Form ── */}
@@ -130,9 +192,17 @@ export default function InsuranceWalletPage() {
               <div className="p-5 border-b border-border/40 flex justify-between items-center bg-background/50">
                 <h3 className="font-semibold text-foreground flex items-center gap-2">
                   <CreditCard className="w-4 h-4 text-green-500" />
-                  Add New Insurance Policy
+                  {editingPolicyId ? 'Edit Insurance Policy' : 'Add New Insurance Policy'}
                 </h3>
-                <button onClick={() => setShowAdd(false)} className="text-muted-foreground hover:text-foreground">
+                <button 
+                  onClick={() => {
+                    setShowAdd(false);
+                    setEditingPolicyId(null);
+                    setNewPolicy({ type: 'family_floater', providerName: '', planName: '', policyNumber: '', coverageAmount: 500000, utilizedAmount: 0, status: 'active' });
+                    setSelectedProfiles([]);
+                  }} 
+                  className="text-muted-foreground hover:text-foreground"
+                >
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -143,7 +213,10 @@ export default function InsuranceWalletPage() {
                       <label className="text-xs font-medium text-foreground">Provider Name *</label>
                       <Select 
                         value={newPolicy.providerName}
-                        onValueChange={(val) => setNewPolicy({...newPolicy, providerName: val || ''})}
+                        onValueChange={(val) => {
+                          setNewPolicy({...newPolicy, providerName: val || '', planName: ''});
+                          setIsCustomPlan(false);
+                        }}
                       >
                         <SelectTrigger className="h-9">
                           <SelectValue placeholder="Select Provider" />
@@ -156,13 +229,54 @@ export default function InsuranceWalletPage() {
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-foreground">Plan Name *</label>
-                      <Input 
-                        placeholder="e.g. Optima Restore" 
-                        value={newPolicy.planName}
-                        onChange={e => setNewPolicy({...newPolicy, planName: e.target.value})}
-                        required
-                        className="h-9"
-                      />
+                      {PROVIDER_PLANS[newPolicy.providerName || '']?.length > 0 && !isCustomPlan ? (
+                        <Select 
+                          value={newPolicy.planName}
+                          onValueChange={(val) => {
+                            if (val === 'Other') {
+                              setIsCustomPlan(true);
+                              setNewPolicy({...newPolicy, planName: ''});
+                            } else if (val) {
+                              setNewPolicy({...newPolicy, planName: val});
+                            }
+                          }}
+                        >
+                          <SelectTrigger className="h-9">
+                            <SelectValue placeholder="Select Plan" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {PROVIDER_PLANS[newPolicy.providerName || ''].map(plan => (
+                              <SelectItem key={plan} value={plan}>{plan}</SelectItem>
+                            ))}
+                            <SelectItem value="Other">Other (Type manually)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <div className="flex gap-2">
+                          <Input 
+                            placeholder="e.g. Optima Restore" 
+                            value={newPolicy.planName}
+                            onChange={e => setNewPolicy({...newPolicy, planName: e.target.value})}
+                            required
+                            className="h-9 flex-1"
+                            autoFocus={isCustomPlan}
+                          />
+                          {isCustomPlan && (
+                            <Button 
+                              type="button" 
+                              variant="outline" 
+                              size="icon" 
+                              className="h-9 w-9 shrink-0"
+                              onClick={() => {
+                                setIsCustomPlan(false);
+                                setNewPolicy({...newPolicy, planName: ''});
+                              }}
+                            >
+                              <X className="w-4 h-4" />
+                            </Button>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-foreground">Policy Number *</label>
@@ -199,15 +313,26 @@ export default function InsuranceWalletPage() {
                         </SelectContent>
                       </Select>
                     </div>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-medium text-foreground">Renewal Date *</label>
-                      <Input 
-                        type="date"
-                        value={newPolicy.renewalDate}
-                        onChange={e => setNewPolicy({...newPolicy, renewalDate: e.target.value})}
-                        required
-                        className="h-9"
-                      />
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-foreground">Start Date</label>
+                        <Input 
+                          type="date"
+                          value={newPolicy.issueDate || ''}
+                          onChange={e => setNewPolicy({...newPolicy, issueDate: e.target.value})}
+                          className="h-9"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-foreground">Renewal Date *</label>
+                        <Input 
+                          type="date"
+                          value={newPolicy.renewalDate || ''}
+                          onChange={e => setNewPolicy({...newPolicy, renewalDate: e.target.value})}
+                          required
+                          className="h-9"
+                        />
+                      </div>
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-foreground">Coverage Amount (₹) *</label>
@@ -274,9 +399,14 @@ export default function InsuranceWalletPage() {
             <h2 className="text-xl font-bold text-foreground">No Policies Found</h2>
             <p className="text-muted-foreground text-sm">You haven't added any health insurance policies to your wallet yet.</p>
           </div>
-          <Button onClick={() => setShowAdd(true)} className="gap-2">
-            <Plus className="w-4 h-4" /> Add Your First Policy
-          </Button>
+          <div className="flex flex-col sm:flex-row gap-3 w-full max-w-sm">
+            <Button onClick={() => setShowAdd(true)} className="gap-2 flex-1">
+              <Plus className="w-4 h-4" /> Add Existing Policy
+            </Button>
+            <Button variant="outline" onClick={() => router.push('/insurance/marketplace')} className="gap-2 flex-1">
+              <ShoppingCart className="w-4 h-4" /> Buy New Policy
+            </Button>
+          </div>
         </div>
       ) : (
         <div className="grid lg:grid-cols-2 gap-6">
@@ -361,6 +491,14 @@ export default function InsuranceWalletPage() {
                   
                   {/* Actions Footer */}
                   <div className="flex justify-end gap-2 pt-2">
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="text-blue-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 h-8"
+                      onClick={() => handleEditClick(policy)}
+                    >
+                      Edit
+                    </Button>
                     <Button 
                       variant="outline" 
                       size="sm" 

@@ -1,28 +1,33 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { useProfileStore, useMilestoneStore } from '@/lib/store';
+import { useProfileStore, useMilestoneStore, useGrowthStore } from '@/lib/store';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
-import { CheckCircle2, Circle, AlertTriangle, Baby, User, Clock } from 'lucide-react';
+import { CheckCircle2, Circle, AlertTriangle, Baby, User, Clock, Printer } from 'lucide-react';
+import { GrowthCharts } from '@/components/GrowthCharts';
 import { cn } from '@/lib/utils';
 import { differenceInMonths } from 'date-fns';
 import { PEDIATRIC_MILESTONES, MILESTONE_CATEGORIES } from '@/lib/constants/pediatric-milestones';
 import { toast } from 'sonner';
 import Image from 'next/image';
+import Link from 'next/link';
 import { formatProfileName } from '@/lib/utils';
 
 export default function MilestonesPage() {
   const { profiles } = useProfileStore();
-  const { achievements, addAchievement, removeAchievement, initialize, getAchievementsForProfile } = useMilestoneStore();
+  const { achievements, addAchievement, removeAchievement, initialize: initMilestones, getAchievementsForProfile } = useMilestoneStore();
+  const { initialize: initGrowth } = useGrowthStore();
   const [mounted, setMounted] = useState(false);
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
-    initialize();
+    initMilestones();
+    initGrowth();
   }, []);
 
   // Filter to children under 6 years
@@ -78,6 +83,10 @@ export default function MilestonesPage() {
     !achievedKeys.has(m.key) && m.expectedMonthMin <= ageInMonths && m.expectedMonthMax >= ageInMonths
   ).length;
 
+  const handleExport = () => {
+    window.print();
+  };
+
   if (!mounted) return null;
 
   return (
@@ -107,15 +116,19 @@ export default function MilestonesPage() {
           <CardContent className="py-16 text-center">
             <Baby className="w-14 h-14 text-muted-foreground mx-auto mb-4" />
             <h3 className="text-xl font-bold mb-2">No Children Under 6 Found</h3>
-            <p className="text-muted-foreground max-w-md mx-auto">
+            <p className="text-muted-foreground max-w-md mx-auto mb-6">
               This tracker is designed for children aged 0-6 years. Add a child profile with their date of birth to start tracking developmental milestones.
             </p>
+            <Link href="/profiles" className={buttonVariants({ variant: "default" })}>
+              Add Child Profile
+            </Link>
           </CardContent>
         </Card>
       ) : (
         <>
           {/* Profile selector */}
-          {childProfiles.length > 1 && (
+          <div className="flex flex-col gap-2 mb-4">
+            <span className="text-sm font-medium text-muted-foreground">Tracking milestones for:</span>
             <div className="flex gap-2 flex-wrap">
               {childProfiles.map(p => {
                 const months = differenceInMonths(new Date(), new Date(p.dateOfBirth));
@@ -126,21 +139,33 @@ export default function MilestonesPage() {
                     key={p.id}
                     variant={selectedProfileId === p.id ? 'default' : 'outline'}
                     size="sm"
-                    className="gap-2"
+                    className="gap-2 rounded-full px-4"
                     onClick={() => setSelectedProfileId(p.id)}
                   >
-                    <User className="w-3.5 h-3.5" />
-                    {formatProfileName(p)} ({years}y {remMonths}m)
+                    <User className="w-4 h-4" />
+                    {formatProfileName(p)} <span className="opacity-70 font-normal">({years}y {remMonths}m)</span>
                   </Button>
                 );
               })}
             </div>
-          )}
+          </div>
 
           {selectedProfile && (
-            <>
-              {/* Age & Stats */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <Tabs defaultValue="milestones" className="space-y-6">
+              <div className="flex items-center justify-between">
+                <TabsList>
+                  <TabsTrigger value="milestones">Milestones</TabsTrigger>
+                  <TabsTrigger value="growth">Growth Charts</TabsTrigger>
+                </TabsList>
+                
+                <Button variant="outline" size="sm" onClick={handleExport} className="gap-2 hidden md:flex print:hidden">
+                  <Printer className="w-4 h-4" /> Export Report
+                </Button>
+              </div>
+
+              <TabsContent value="milestones" className="space-y-6">
+                {/* Age & Stats */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 print:grid-cols-4">
                 <Card className="bg-primary/5 border-primary/20">
                   <CardContent className="p-3 text-center">
                     <p className="text-2xl font-bold text-primary">{ageInMonths}</p>
@@ -247,7 +272,16 @@ export default function MilestonesPage() {
                 Every child develops at their own pace. These milestones are general guidelines. A delay in one area doesn't necessarily indicate a problem.
                 If you have concerns, consult your pediatrician for a professional assessment.
               </p>
-            </>
+              </TabsContent>
+
+              <TabsContent value="growth" className="space-y-6">
+                <GrowthCharts 
+                  profileId={selectedProfile.id} 
+                  gender={selectedProfile.gender === 'female' ? 'female' : 'male'} 
+                  dateOfBirth={selectedProfile.dateOfBirth} 
+                />
+              </TabsContent>
+            </Tabs>
           )}
         </>
       )}
