@@ -8,7 +8,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Save, Loader2, Clock } from 'lucide-react';
 import { toast } from 'sonner';
-import { getDoctorSettings, updateDoctorProfile, updateDoctorFees, updateDoctorWorkingHours } from '@/app/actions/doctorDashboard';
+import { getDoctorSettings, updateDoctorProfile, updateDoctorFees, updateDoctorWorkingHours, updateDoctorBookingLinks } from '@/app/actions/doctorDashboard';
+import { Calendar, Link as LinkIcon } from 'lucide-react';
 
 const SPECIALIZATIONS = [
   'General Practice',
@@ -76,6 +77,7 @@ export default function DoctorSettingsPage() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingFees, setSavingFees] = useState(false);
   const [savingHours, setSavingHours] = useState(false);
+  const [savingLinks, setSavingLinks] = useState(false);
 
   // Form states
   const [name, setName] = useState('');
@@ -84,6 +86,9 @@ export default function DoctorSettingsPage() {
   const [bio, setBio] = useState('');
   const [initialFee, setInitialFee] = useState<number>(500);
   const [followupFee, setFollowupFee] = useState<number>(300);
+  
+  const [calendlyLink, setCalendlyLink] = useState('');
+  const [googleCalendarLink, setGoogleCalendarLink] = useState('');
 
   const [workingHours, setWorkingHours] = useState<Record<string, { active: boolean; start: string; end: string }>>({
     monday: { active: true, start: '09:00', end: '17:00' },
@@ -113,6 +118,10 @@ export default function DoctorSettingsPage() {
       const fees = res.profile.consultation_fees || {};
       setInitialFee(fees.initial || 500);
       setFollowupFee(fees.followup || 300);
+      
+      const links = res.profile.booking_links || {};
+      setCalendlyLink(links.calendly || '');
+      setGoogleCalendarLink(links.google || '');
       
       if (res.profile.working_hours && Object.keys(res.profile.working_hours).length > 0) {
         // Normalize saved data to our expected shape
@@ -208,6 +217,24 @@ export default function DoctorSettingsPage() {
       toast.success('Working hours updated — your calendar and patient booking slots will reflect these changes.');
     }
     setSavingHours(false);
+  };
+
+  const handleSaveLinks = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile) return;
+    setSavingLinks(true);
+
+    const res = await updateDoctorBookingLinks(profile.id, {
+      calendly: calendlyLink,
+      google: googleCalendarLink,
+    });
+
+    if (!res.success) {
+      toast.error('Failed to update booking integrations: ' + res.error);
+    } else {
+      toast.success('Booking integrations updated successfully!');
+    }
+    setSavingLinks(false);
   };
 
   const handleFeeChange = (setter: React.Dispatch<React.SetStateAction<number>>) => (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -347,6 +374,49 @@ export default function DoctorSettingsPage() {
                 {savingFees ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 Update Fees
               </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card className="card-healthcare md:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><LinkIcon className="w-5 h-5" /> External Booking Integrations</CardTitle>
+            <CardDescription>Connect your Google Calendar or Calendly to let patients book directly into your schedule.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSaveLinks} className="space-y-4">
+              <div className="grid gap-6 md:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="calendlyLink" className="flex items-center gap-2">
+                    <div className="w-4 h-4 rounded-full bg-blue-500" /> Calendly Link
+                  </Label>
+                  <Input 
+                    id="calendlyLink" 
+                    placeholder="https://calendly.com/your-name" 
+                    value={calendlyLink} 
+                    onChange={(e) => setCalendlyLink(e.target.value)} 
+                  />
+                  <p className="text-xs text-muted-foreground">Patients will be redirected here to book appointments.</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="googleLink" className="flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-orange-500" /> Google Calendar Appointment Scheduling
+                  </Label>
+                  <Input 
+                    id="googleLink" 
+                    placeholder="https://calendar.google.com/calendar/u/0/appointments/schedules/..." 
+                    value={googleCalendarLink} 
+                    onChange={(e) => setGoogleCalendarLink(e.target.value)} 
+                  />
+                  <p className="text-xs text-muted-foreground">Link to your Google Calendar public booking page.</p>
+                </div>
+              </div>
+              <div className="flex justify-end mt-4">
+                <Button type="submit" className="gap-2 w-full md:w-auto" disabled={savingLinks}>
+                  {savingLinks ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  Save Integrations
+                </Button>
+              </div>
             </form>
           </CardContent>
         </Card>

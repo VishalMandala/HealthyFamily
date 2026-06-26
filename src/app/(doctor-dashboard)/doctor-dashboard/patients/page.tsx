@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Users, UserCheck, XCircle, CheckCircle2, Search, Activity, CalendarDays, Link } from 'lucide-react';
+import { Users, UserCheck, XCircle, CheckCircle2, Search, Activity, CalendarDays, Link as LinkIcon, Copy } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { getPatientConnections, updateConnectionStatus } from '@/app/actions/doctorDashboard';
@@ -15,6 +15,7 @@ export default function DoctorPatientsPage() {
   const [connections, setConnections] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showInviteModal, setShowInviteModal] = useState(false);
   const supabase = createClient();
 
   useEffect(() => {
@@ -51,9 +52,14 @@ export default function DoctorPatientsPage() {
 
   return (
     <div className="space-y-10 animate-fade-in pb-12">
-      <div>
-        <h2 className="text-3xl font-bold tracking-tight text-foreground text-gradient-primary">Patient Management</h2>
-        <p className="text-muted-foreground mt-2 text-lg">Manage connection requests and view your patient roster.</p>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight text-foreground text-gradient-primary">Patient Management</h2>
+          <p className="text-muted-foreground mt-2 text-lg">Manage connection requests and view your patient roster.</p>
+        </div>
+        <Button onClick={() => setShowInviteModal(true)} className="gap-2 shadow-glow-blue">
+          <LinkIcon className="w-4 h-4" /> Invite Patient
+        </Button>
       </div>
 
       {/* Pending Requests */}
@@ -185,6 +191,40 @@ export default function DoctorPatientsPage() {
           </Card>
         )}
       </div>
+
+      {showInviteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={() => setShowInviteModal(false)}>
+          <div className="bg-card w-full max-w-md rounded-3xl shadow-2xl p-6 border border-border/50" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-xl font-bold mb-2">Invite a Patient</h3>
+            <p className="text-sm text-muted-foreground mb-6">
+              Share your unique profile link with patients so they can easily find you and request a connection.
+            </p>
+            
+            <div className="p-4 bg-muted/50 rounded-xl border border-border/50 mb-6 flex items-center justify-between gap-4">
+              <span className="text-sm font-mono truncate text-primary font-medium">
+                https://healthyfamily.app/find-doctors
+              </span>
+              <Button 
+                variant="outline" 
+                size="icon" 
+                className="shrink-0"
+                onClick={() => {
+                  navigator.clipboard.writeText("https://healthyfamily.app/find-doctors");
+                  toast.success("Link copied to clipboard!");
+                }}
+              >
+                <Copy className="w-4 h-4" />
+              </Button>
+            </div>
+            
+            <p className="text-xs text-muted-foreground mb-6 text-center">
+              Patients can search for your name on the platform to connect securely.
+            </p>
+            
+            <Button className="w-full" onClick={() => setShowInviteModal(false)}>Done</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

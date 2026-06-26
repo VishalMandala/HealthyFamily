@@ -402,6 +402,20 @@ export async function updateDoctorFees(profileId: string, fees: { initial: numbe
   }
 }
 
+export async function updateDoctorBookingLinks(profileId: string, links: any) {
+  try {
+    const { supabase } = await getAuthDoctor();
+    const { error } = await supabase
+      .from('doctors')
+      .update({ booking_links: links })
+      .eq('id', profileId);
+    if (error) throw error;
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, error: error.message };
+  }
+}
+
 export async function getPatientDetails(patientId: string) {
   try {
     const { supabase, doctor } = await getAuthDoctor();

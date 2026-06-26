@@ -183,6 +183,11 @@ export default function FindDoctorsPage() {
                               )}
                             </div>
                             <p className="text-primary font-semibold text-sm mt-0.5 capitalize truncate">{doctor.specialization || 'Clinic'}</p>
+                            {doctor.booking_links && (doctor.booking_links.calendly || doctor.booking_links.google) && (
+                              <span className="flex items-center gap-1 bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 w-fit mt-1">
+                                <CalendarPlus className="w-3 h-3" /> Express Booking Available
+                              </span>
+                            )}
                           </div>
                           {doctor.rating > 0 && (
                             <div className="flex items-center gap-1 text-amber-500 font-bold text-sm shrink-0">

@@ -3,7 +3,7 @@ import { formatProfileName } from '@/lib/utils';
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Calendar, Clock, User, ChevronRight } from 'lucide-react';
+import { X, Calendar, Clock, User, ChevronRight, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -68,6 +68,8 @@ export function BookAppointmentModal({ doctor, hospital, onClose, onSuccess }: B
     onSuccess();
   };
 
+  const hasExternalLinks = doctor.booking_links?.calendly || doctor.booking_links?.google;
+
   return (
     <AnimatePresence>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
@@ -95,6 +97,42 @@ export function BookAppointmentModal({ doctor, hospital, onClose, onSuccess }: B
           <div className="overflow-y-auto p-6 space-y-6 flex-1">
             {step === 1 ? (
               <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
+                {hasExternalLinks && (
+                  <div className="space-y-3 bg-muted/30 p-4 rounded-xl border border-border/50">
+                    <label className="text-sm font-semibold flex items-center gap-2">
+                      <ExternalLink className="w-4 h-4 text-primary" /> Express Booking
+                    </label>
+                    <p className="text-xs text-muted-foreground mb-3">This doctor has connected their external calendar. You can book directly with them here:</p>
+                    <div className="flex flex-col gap-2">
+                      {doctor.booking_links?.calendly && (
+                        <Button 
+                          variant="outline" 
+                          className="w-full justify-between hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200"
+                          onClick={() => window.open(doctor.booking_links.calendly, '_blank')}
+                        >
+                          Book via Calendly <ExternalLink className="w-4 h-4 ml-2" />
+                        </Button>
+                      )}
+                      {doctor.booking_links?.google && (
+                        <Button 
+                          variant="outline" 
+                          className="w-full justify-between hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200"
+                          onClick={() => window.open(doctor.booking_links.google, '_blank')}
+                        >
+                          Book via Google Calendar <ExternalLink className="w-4 h-4 ml-2" />
+                        </Button>
+                      )}
+                    </div>
+                    <div className="relative py-4">
+                      <div className="absolute inset-0 flex items-center">
+                        <span className="w-full border-t border-border" />
+                      </div>
+                      <div className="relative flex justify-center text-xs uppercase">
+                        <span className="bg-card px-2 text-muted-foreground font-semibold">Or book internally</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {/* Patient Selection */}
                 <div className="space-y-3">
                   <label className="text-sm font-semibold flex items-center gap-2">
