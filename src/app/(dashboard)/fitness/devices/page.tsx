@@ -107,6 +107,13 @@ export default function FitnessDevices() {
         body: JSON.stringify({ profileId: currentProfileId, provider: oauthProvider })
       });
       if (!res.ok) throw new Error('Failed to connect');
+      
+      const data = await res.json();
+      
+      // If we got a real Terra URL, redirect immediately
+      if (data.url) {
+        return { redirectUrl: data.url };
+      }
     } catch {
       // Fallback: save in local store only
     }

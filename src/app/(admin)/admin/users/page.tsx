@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { getAllFamilies, getAllUsers } from '@/app/actions/admin';
+import { getAllFamilies, getAllUsers, toggleUserAdminStatus } from '@/app/actions/admin';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Users, Search, Loader2, Calendar, ShieldCheck, User } from 'lucide-react';
+import { Users, Search, Loader2, Calendar, ShieldCheck, User, MoreVertical, ShieldAlert, Shield } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 
 export default function AdminUsersPage() {
@@ -14,6 +15,7 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
   useEffect(() => {
     loadData();
@@ -31,6 +33,20 @@ export default function AdminUsersPage() {
       toast.error('Failed to load data');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleToggleAdmin = async (userId: string, currentStatus: boolean) => {
+    setProcessingId(userId);
+    try {
+      await toggleUserAdminStatus(userId, !currentStatus);
+      toast.success(`Admin privileges ${!currentStatus ? 'granted' : 'revoked'} successfully`);
+      // Optimistic update
+      setUsers(users.map(u => u.id === userId ? { ...u, is_admin: !currentStatus } : u));
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update admin status');
+    } finally {
+      setProcessingId(null);
     }
   };
 
@@ -108,6 +124,26 @@ export default function AdminUsersPage() {
                               </div>
                             </div>
                           </div>
+                          
+                          <DropdownMenu>
+                            <DropdownMenuTrigger className="h-8 w-8 inline-flex items-center justify-center rounded-md text-sm font-medium hover:bg-accent hover:text-accent-foreground text-muted-foreground" disabled={processingId === user.id}>
+                              {processingId === user.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <MoreVertical className="w-4 h-4" />}
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem 
+                                onClick={() => handleToggleAdmin(user.id, !!user.is_admin)}
+                                className="cursor-pointer gap-2"
+                              >
+                                {user.is_admin ? (
+                                  <><Shield className="w-4 h-4 text-amber-500" /> Revoke Admin Access</>
+                                ) : (
+                                  <><ShieldAlert className="w-4 h-4 text-emerald-500" /> Grant Admin Access</>
+                                )}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       ))}
                     </div>

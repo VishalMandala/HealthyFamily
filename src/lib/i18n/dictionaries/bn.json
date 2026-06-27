@@ -1,0 +1,45 @@
+{
+  "nav": {
+    "dashboard": "ড্যাশবোর্ড",
+    "profiles": "প্রোফাইল",
+    "vault": "হেলথ ভল্ট",
+    "insurance": "ইন্স্যুরেন্স",
+    "medications": "ওষুধ",
+    "appointments": "অ্যাপয়েন্টমেন্ট",
+    "find_doctors": "ডাক্তার খুঁজুন",
+    "my_doctors": "আমার ডাক্তার",
+    "telemedicine": "টেলিমেডিসিন",
+    "visits": "ভিজিট",
+    "prescriptions": "প্রেসক্রিপশন",
+    "fitness": "ফিটনেস",
+    "vaccinations": "টিকা",
+    "intelligence": "ইন্টেলিজেন্স",
+    "discharge_care": "ডিসচার্জ কেয়ার",
+    "screenings": "স্ক্রীনিং",
+    "milestones": "মাইলফলক",
+    "ai_companion": "এআই সঙ্গী",
+    "emergency": "জরুরি অবস্থা",
+    "pregnancy": "গর্ভাবস্থা",
+    "admin": "অ্যাডমিন"
+  },
+  "bottom_nav": {
+    "home": "হোম",
+    "meds": "ওষুধ",
+    "add": "যোগ করুন",
+    "vault": "ভল্ট",
+    "more": "আরও"
+  },
+  "dashboard": {
+    "greeting": "সুপ্রভাত",
+    "subtitle": "আজ আপনার পরিবারের স্বাস্থ্যের ওভারভিউ এখানে দেওয়া হল",
+    "quick_actions": "দ্রুত কাজ",
+    "scan_rx": "প্রেসক্রিপশন স্ক্যান করুন",
+    "book_visit": "অ্যাপয়েন্টমেন্ট বুক করুন",
+    "log_reading": "রিডিং লগ করুন",
+    "journey": "যাত্রা",
+    "today_schedule": "আজকের সময়সূচী",
+    "health_alerts": "স্বাস্থ্য সতর্কতা",
+    "no_schedule": "আজ কোনো ওষুধ নির্ধারিত নেই",
+    "no_alerts": "বর্তমানে কোনো গুরুতর স্বাস্থ্য সতর্কতা নেই। এভাবেই চালিয়ে যান!"
+  }
+}

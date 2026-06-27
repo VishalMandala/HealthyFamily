@@ -8,7 +8,7 @@ import {
   CalendarDays, Pill, FileText, Upload, Plus,
   Clock, AlertTriangle, CheckCircle2, TrendingUp,
   ChevronRight, Heart, Activity, Users, Baby,
-  ArrowUpRight, Stethoscope, ClipboardList,
+  ArrowUpRight, Stethoscope, ClipboardList, Award,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +24,7 @@ import {
 import { cn } from '@/lib/utils';
 import { format, formatDistanceToNow, isToday, isTomorrow, isThisWeek } from 'date-fns';
 import { formatProfileName } from '@/lib/utils';
+import { useTranslation } from '@/lib/store/language-store';
 
 // ── Animation Variants ──────────────────────────────────────
 
@@ -354,6 +355,7 @@ export default function DashboardPage() {
   const { getFamilyHealthScore } = useHealthIntelligenceStore();
   const { doctors } = useDoctorStore();
   const { getRecentVisits, getUpcomingFollowUps, visits } = useVisitStore();
+  const { t } = useTranslation();
   const [mounted, setMounted] = useState(false);
   const [caregiverMode, setCaregiverMode] = useState(false);
 
@@ -429,10 +431,10 @@ export default function DashboardPage() {
               ✨ Family Dashboard
             </Badge>
             <h2 className="text-2xl lg:text-4xl font-bold text-foreground tracking-tight">
-              Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'} 👋
+              {t('dashboard.greeting') !== 'dashboard.greeting' ? t('dashboard.greeting') : `Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}`} 👋
             </h2>
             <p className="text-sm lg:text-lg text-muted-foreground mt-3 font-medium leading-relaxed">
-              Here&apos;s how <span className="text-foreground font-semibold">{family?.name || 'your family'}</span> is doing today. Everything is up to date.
+              {t('dashboard.subtitle') !== 'dashboard.subtitle' ? t('dashboard.subtitle') : `Here's how `}<span className="text-foreground font-semibold">{family?.name || 'your family'}</span>{t('dashboard.subtitle') !== 'dashboard.subtitle' ? '' : ` is doing today. Everything is up to date.`}
             </p>
             <div className="mt-6 flex items-center gap-3 bg-card/60 backdrop-blur-sm p-3 rounded-2xl w-fit border border-primary/10 shadow-sm">
               <Switch
@@ -492,13 +494,14 @@ export default function DashboardPage() {
       <motion.div variants={itemVariants}>
         <Card className="border bg-card">
           <CardContent className="p-4">
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
-              <QuickAction label="Upload Report" icon={Upload} href="/vault" color="#14B8A6" delay={0.1} />
-              <QuickAction label="Add Medicine" icon={Pill} href="/medications" color="#8B5CF6" delay={0.2} />
-              <QuickAction label="Book Appt" icon={CalendarDays} href="/appointments" color="#2563EB" delay={0.3} />
-              <QuickAction label="Scan Rx" icon={FileText} href="/prescriptions" color="#F59E0B" delay={0.4} />
+            <div className="grid grid-cols-3 sm:grid-cols-7 gap-1">
+              <QuickAction label={t('dashboard.scan_rx') !== 'dashboard.scan_rx' ? 'Report' : 'Upload Report'} icon={Upload} href="/vault" color="#14B8A6" delay={0.1} />
+              <QuickAction label={t('dashboard.log_reading') !== 'dashboard.log_reading' ? t('dashboard.log_reading') : 'Add Medicine'} icon={Pill} href="/medications" color="#8B5CF6" delay={0.2} />
+              <QuickAction label={t('dashboard.book_visit') !== 'dashboard.book_visit' ? t('dashboard.book_visit') : 'Book Appt'} icon={CalendarDays} href="/appointments" color="#2563EB" delay={0.3} />
+              <QuickAction label={t('dashboard.scan_rx') !== 'dashboard.scan_rx' ? t('dashboard.scan_rx') : 'Scan Rx'} icon={FileText} href="/prescriptions" color="#F59E0B" delay={0.4} />
               <QuickAction label="My Doctors" icon={Stethoscope} href="/doctors" color="#EC4899" delay={0.5} />
               <QuickAction label="Log Visit" icon={ClipboardList} href="/visits" color="#22C55E" delay={0.6} />
+              <QuickAction label={t('dashboard.journey') !== 'dashboard.journey' ? t('dashboard.journey') : 'Journey'} icon={Award} href="/dashboard/achievements" color="#F59E0B" delay={0.7} />
             </div>
           </CardContent>
         </Card>

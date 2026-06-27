@@ -44,7 +44,7 @@ interface OAuthModalProps {
   provider: string;
   isOpen: boolean;
   onClose: () => void;
-  onAuthorize: () => Promise<void>;
+  onAuthorize: () => Promise<{ redirectUrl?: string } | void>;
 }
 
 export function OAuthModal({ provider, isOpen, onClose, onAuthorize }: OAuthModalProps) {
@@ -64,10 +64,18 @@ export function OAuthModal({ provider, isOpen, onClose, onAuthorize }: OAuthModa
 
   const handleAuthorize = async () => {
     setStep('authenticating');
+    setAuthProgress(30);
     
-    // Simulate the 3-stage OAuth handshake
+    // Actually connect
+    const result = await onAuthorize();
+    
+    if (result && result.redirectUrl) {
+      window.location.href = result.redirectUrl;
+      return;
+    }
+
+    // Simulate the rest of the OAuth handshake for mock mode
     const stages = [
-      { progress: 30, delay: 600 },
       { progress: 65, delay: 800 },
       { progress: 90, delay: 500 },
       { progress: 100, delay: 400 },
@@ -78,8 +86,6 @@ export function OAuthModal({ provider, isOpen, onClose, onAuthorize }: OAuthModa
       setAuthProgress(stage.progress);
     }
 
-    // Actually connect
-    await onAuthorize();
     setStep('success');
 
     // Auto-close after success

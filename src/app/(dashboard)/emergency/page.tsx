@@ -17,6 +17,13 @@ import { toast } from 'sonner';
 import { formatProfileName } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { SlideToSos } from '@/components/ui/SlideToSos';
+import dynamic from 'next/dynamic';
+
+const DynamicEmergencyMap = dynamic(() => import('@/components/ui/EmergencyMap'), {
+  ssr: false,
+  loading: () => <div className="w-full h-full bg-muted flex items-center justify-center">Loading live tracking...</div>
+});
 
 type SosState = 'idle' | 'countdown' | 'dispatching' | 'active';
 
@@ -28,6 +35,7 @@ export default function EmergencyPage() {
   const [sosState, setSosState] = useState<SosState>('idle');
   const [countdown, setCountdown] = useState(3);
   const [dispatchLogs, setDispatchLogs] = useState<string[]>([]);
+  const [liveLocation, setLiveLocation] = useState<{ latitude: number, longitude: number } | null>(null);
   
   useEffect(() => { 
     setMounted(true); 
@@ -83,6 +91,7 @@ export default function EmergencyPage() {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude
         };
+        setLiveLocation(location);
         addLog("✅ Location acquired successfully.");
       } else {
         addLog("⚠️ Geolocation not supported by browser.");
@@ -191,13 +200,9 @@ export default function EmergencyPage() {
             </div>
           </div>
           <CardContent className="p-0">
-            {/* Mock Map Image */}
-            <div className="h-48 w-full bg-muted relative overflow-hidden">
-              <img 
-                src="https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/pin-s-ambulance+ef4444(-122.42,37.77)/-122.42,37.77,14,0/800x400?access_token=pk.eyJ1IjoibWFwYm94IiwiYSI6ImNpejY4M29iazA2Z2gycXA4N2pmbDZmangifQ.-g_vE53SD2WrJ6tFX7QHmA" 
-                alt="Map location"
-                className="w-full h-full object-cover opacity-80"
-              />
+            {/* Live Leaflet Map */}
+            <div className="h-64 w-full bg-muted relative overflow-hidden">
+              <DynamicEmergencyMap location={liveLocation} />
               <div className="absolute inset-0 bg-gradient-to-t from-background/90 to-transparent flex items-end justify-center pb-4">
                 <div className="bg-background/90 backdrop-blur-sm px-4 py-2 rounded-full border border-border shadow-lg flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-red-500" />
@@ -216,30 +221,38 @@ export default function EmergencyPage() {
                   ))}
                 </ul>
               </div>
-              <Button 
-                onClick={() => setSosState('idle')} 
-                variant="outline" 
-                className="w-full h-12 text-foreground font-bold hover:bg-muted"
-              >
-                Resolve Emergency
-              </Button>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <Button 
+                  onClick={() => {
+                    if (liveLocation) {
+                      const url = `https://www.google.com/maps/dir/?api=1&destination=nearest+hospital`;
+                      window.open(url, '_blank');
+                    }
+                  }} 
+                  className="flex-1 h-12 bg-blue-600 hover:bg-blue-700 text-white font-bold"
+                >
+                  <MapPin className="w-4 h-4 mr-2" />
+                  Route to Nearest Hospital
+                </Button>
+                
+                <Button 
+                  onClick={() => setSosState('idle')} 
+                  variant="outline" 
+                  className="flex-1 h-12 text-foreground font-bold hover:bg-muted"
+                >
+                  Resolve Emergency
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* Massive SOS Button (Hidden when active) */}
+      {/* Massive SOS Slider (Hidden when active) */}
       {sosState === 'idle' && (
-        <button 
-          onClick={initiateSos}
-          className="w-full h-24 bg-destructive/10 dark:bg-destructive/20 rounded-2xl border-2 border-destructive/20 hover:border-destructive/40 hover:bg-destructive/15 active:translate-y-1 transition-all group overflow-hidden relative flex flex-col items-center justify-center mb-6"
-        >
-          <div className="relative z-10 flex items-center gap-3">
-            <ShieldAlert className="w-8 h-8 text-destructive group-hover:scale-110 transition-transform" />
-            <span className="text-3xl font-black text-destructive tracking-widest uppercase">SOS Alert</span>
-          </div>
-          <span className="relative z-10 text-destructive/80 text-sm font-medium uppercase tracking-wider mt-1">Tap to notify all contacts</span>
-        </button>
+        <div className="mb-6 flex justify-center py-4">
+          <SlideToSos onTrigger={initiateSos} />
+        </div>
       )}
 
       {/* Countdown & Dispatching Overlay */}

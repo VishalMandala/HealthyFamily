@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { sendWebPushNotification } from '@/lib/push/send-push';
 import { subDays, format } from 'date-fns';
 
 export async function POST(req: NextRequest) {
@@ -31,6 +32,21 @@ export async function POST(req: NextRequest) {
 
     const today = new Date();
 
+    const { createClient: createSupabaseClient } = await import('@supabase/supabase-js');
+    const supabaseAdmin = createSupabaseClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+
+    const { data: profile } = await supabaseAdmin
+      .from('patient_profiles')
+      .select('id, family_id, first_name, last_name')
+      .eq('id', profileId)
+      .single();
+
+    let syncedFitnessData: any[] = [];
+    let syncedSleepData: any[] = [];
+
     // If Terra is configured and we have a Terra user ID, fetch real data
     if (process.env.TERRA_DEV_ID && process.env.TERRA_API_KEY && connection.provider_user_id) {
       const startDate = format(subDays(today, 30), 'yyyy-MM-dd');
@@ -46,11 +62,6 @@ export async function POST(req: NextRequest) {
       if (terraRes.ok) {
         const terraData = await terraRes.json();
         const data = terraData.data;
-          const { createClient: createSupabaseClient } = await import('@supabase/supabase-js');
-          const supabaseAdmin = createSupabaseClient(
-            process.env.NEXT_PUBLIC_SUPABASE_URL!,
-            process.env.SUPABASE_SERVICE_ROLE_KEY!
-          );
 
           for (const item of data) {
             const dateStr = item.metadata?.start_time?.split('T')[0];
@@ -71,7 +82,9 @@ export async function POST(req: NextRequest) {
               spo2_avg: item.oxygen_data?.avg_saturation_percentage || null,
               source: provider.toLowerCase(),
               updated_at: new Date().toISOString()
-            }, { onConflict: 'profile_id, date' });
+            };
+            syncedFitnessData.push(fitnessRecord);
+            await supabaseAdmin.from('fitness_daily').upsert(fitnessRecord, { onConflict: 'profile_id, date' });
           }
 
         await supabase
@@ -128,13 +141,6 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const adminSupabase = supabase; // Fallback
-    const { createClient: createSupabaseClient } = await import('@supabase/supabase-js');
-    const supabaseAdmin = createSupabaseClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!
-    );
-
     // Upsert Fitness Data using admin client
     const { error: fitnessError } = await supabaseAdmin
       .from('fitness_daily')
@@ -160,6 +166,53 @@ export async function POST(req: NextRequest) {
       .from('device_connections')
       .update({ last_synced_at: new Date().toISOString() })
       .eq('id', connection.id);
+
+    syncedFitnessData = syncedFitnessData.length > 0 ? syncedFitnessData : fitnessData;
+    syncedSleepData = sleepData;
+
+    // --- ANOMALY DETECTION ENGINE ---
+    if (profile) {
+      const highHrData = syncedFitnessData.filter(d => d.resting_heart_rate && d.resting_heart_rate > 100);
+      const lowHrData = syncedFitnessData.filter(d => d.resting_heart_rate && d.resting_heart_rate < 40);
+      const lowSleepData = syncedSleepData.filter(d => d.duration_minutes && d.duration_minutes > 0 && d.duration_minutes < 240);
+
+      const anomalies = [];
+      if (highHrData.length > 0) {
+        anomalies.push({ type: 'vital-anomaly', message: `${profile.first_name}'s resting heart rate was unusually high (${highHrData[0].resting_heart_rate} bpm) on ${highHrData[0].date}.` });
+      } else if (lowHrData.length > 0) {
+        anomalies.push({ type: 'vital-anomaly', message: `${profile.first_name}'s resting heart rate was unusually low (${lowHrData[0].resting_heart_rate} bpm) on ${lowHrData[0].date}.` });
+      }
+      if (lowSleepData.length > 0) {
+        anomalies.push({ type: 'vital-anomaly', message: `${profile.first_name} had less than 4 hours of sleep (${Math.floor(lowSleepData[0].duration_minutes / 60)}h ${lowSleepData[0].duration_minutes % 60}m) on ${lowSleepData[0].date}.` });
+      }
+
+      for (const anomaly of anomalies) {
+        // Insert Activity Feed
+        await supabaseAdmin.from('activities').insert({
+          profile_id: profileId,
+          type: anomaly.type,
+          title: 'Health Alert Detected',
+          description: anomaly.message,
+          metadata: { source: provider }
+        });
+
+        // Insert Notification
+        await supabaseAdmin.from('notifications').insert({
+          family_id: profile.family_id,
+          type: 'health-alert',
+          title: 'Automated Health Alert',
+          message: anomaly.message,
+          action_url: '/fitness'
+        });
+
+        // Send Push Notification
+        await sendWebPushNotification({
+          title: 'Health Alert 🚨',
+          body: anomaly.message,
+          data: { url: '/fitness' }
+        }, user.id);
+      }
+    }
 
     console.log(`[WEARABLES MOCK] Synced 30 days of data for Profile: ${profileId}`);
 

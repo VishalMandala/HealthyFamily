@@ -206,6 +206,13 @@ export async function getPlatformStats() {
     newUsers
   }));
 
+  // Fetch recent logs for Activity Feed
+  const { data: recentLogs } = await supabaseAdmin
+    .from('system_logs')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(10);
+
   return {
     totalUsers: usersReq.count || 0,
     totalVerifiedDoctors: doctorsReq.count || 0,
@@ -216,5 +223,39 @@ export async function getPlatformStats() {
     totalAIAnalyses: aiReq.count || 0,
     totalMedications: medsReq.count || 0,
     userGrowth,
+    recentLogs: recentLogs || [],
   };
+}
+
+export async function toggleUserAdminStatus(userId: string, isAdmin: boolean) {
+  const adminUser = await verifyAdminAccess();
+  
+  // Prevent self-demotion
+  if (adminUser.id === userId && !isAdmin) {
+    throw new Error('You cannot revoke your own admin privileges.');
+  }
+
+  const { error } = await supabaseAdmin
+    .from('users')
+    .update({ is_admin: isAdmin })
+    .eq('id', userId);
+
+  if (error) {
+    console.error('Error updating user admin status:', error);
+    throw new Error('Failed to update admin status');
+  }
+
+  // Create a log entry for this action
+  try {
+    await supabaseAdmin.from('system_logs').insert({
+      level: 'warning',
+      service: 'rbac',
+      message: `Admin privileges ${isAdmin ? 'granted to' : 'revoked from'} user ${userId} by ${adminUser.id}`
+    });
+  } catch (e) {
+    // Ignore log errors
+  }
+
+  revalidatePath('/admin/users');
+  return { success: true };
 }

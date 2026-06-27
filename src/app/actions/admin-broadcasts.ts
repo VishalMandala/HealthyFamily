@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@supabase/supabase-js';
+import { sendWebPushNotification } from '@/lib/push/send-push';
 
 // Using the service role key to bypass RLS for administrative actions
 const supabaseAdmin = createClient(
@@ -24,6 +25,7 @@ export async function getPlatformBroadcasts() {
 }
 
 export async function createPlatformBroadcast(broadcastData: any) {
+  // 1. Save broadcast to DB
   const { data, error } = await supabaseAdmin
     .from('notifications')
     .insert([{
@@ -36,6 +38,18 @@ export async function createPlatformBroadcast(broadcastData: any) {
   if (error) {
     console.error('Error creating platform broadcast:', error);
     throw new Error('Failed to create platform broadcast');
+  }
+
+  // 2. Send Web Push to all subscribed users
+  try {
+    await sendWebPushNotification({
+      title: broadcastData.title,
+      body: broadcastData.message,
+      data: { url: '/dashboard' }
+    });
+  } catch (err) {
+    console.error('Push notification error:', err);
+    // don't throw, we still successfully created the broadcast
   }
 
   return data;

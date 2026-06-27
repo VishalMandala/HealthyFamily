@@ -12,28 +12,30 @@ import {
 import { cn } from '@/lib/utils';
 import { useUIStore } from '@/lib/store';
 import { Badge } from '@/components/ui/badge';
+import { useTranslation } from '@/lib/store/language-store';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 
 const navItems = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, category: 'OVERVIEW' },
-  { href: '/profiles', label: 'Profiles', icon: UserCircle, category: 'OVERVIEW' },
-  { href: '/vault', label: 'Health Vault', icon: FolderHeart, category: 'RECORDS' },
-  { href: '/insurance', label: 'Insurance Wallet', icon: Shield, category: 'RECORDS' },
-  { href: '/medications', label: 'Medications', icon: Pill, category: 'RECORDS' },
-  { href: '/appointments', label: 'Appointments', icon: CalendarDays, category: 'RECORDS' },
-  { href: '/find-doctors', label: 'Find Doctors', icon: Search, category: 'CARE' },
-  { href: '/doctors', label: 'My Doctors', icon: Stethoscope, category: 'CARE' },
-  { href: '/telemedicine', label: 'Telemedicine', icon: Video, category: 'CARE' },
-  { href: '/visits', label: 'Visits', icon: ClipboardList, category: 'CARE' },
-  { href: '/prescriptions', label: 'Prescriptions', icon: FileText, category: 'CARE' },
-  { href: '/fitness', label: 'Fitness', icon: Activity, category: 'WELLNESS' },
-  { href: '/vaccinations', label: 'Vaccinations', icon: Syringe, category: 'WELLNESS' },
-  { href: '/intelligence', label: 'Intelligence', icon: TrendingUp, category: 'WELLNESS' },
-  { href: '/discharge-care', label: 'Discharge Care', icon: Heart, category: 'WELLNESS' },
-  { href: '/screenings', label: 'Screenings', icon: ShieldAlert, category: 'WELLNESS' },
-  { href: '/milestones', label: 'Milestones', icon: Baby, category: 'FAMILY' },
-  { href: '/ai-companion', label: 'AI Companion', icon: Bot, badge: 'AI', category: 'FAMILY' },
-  { href: '/emergency', label: 'Emergency', icon: ShieldAlert, category: 'FAMILY' },
-  { href: '/pregnancy', label: 'Pregnancy', icon: Baby, category: 'FAMILY' },
+  { href: '/dashboard', label: 'Dashboard', translationKey: 'nav.dashboard', icon: LayoutDashboard, category: 'OVERVIEW' },
+  { href: '/profiles', label: 'Profiles', translationKey: 'nav.profiles', icon: UserCircle, category: 'OVERVIEW' },
+  { href: '/vault', label: 'Health Vault', translationKey: 'nav.vault', icon: FolderHeart, category: 'RECORDS' },
+  { href: '/insurance', label: 'Insurance Wallet', translationKey: 'nav.insurance', icon: Shield, category: 'RECORDS' },
+  { href: '/medications', label: 'Medications', translationKey: 'nav.medications', icon: Pill, category: 'RECORDS' },
+  { href: '/appointments', label: 'Appointments', translationKey: 'nav.appointments', icon: CalendarDays, category: 'RECORDS' },
+  { href: '/find-doctors', label: 'Find Doctors', translationKey: 'nav.find_doctors', icon: Search, category: 'CARE' },
+  { href: '/doctors', label: 'My Doctors', translationKey: 'nav.my_doctors', icon: Stethoscope, category: 'CARE' },
+  { href: '/telemedicine', label: 'Telemedicine', translationKey: 'nav.telemedicine', icon: Video, category: 'CARE' },
+  { href: '/visits', label: 'Visits', translationKey: 'nav.visits', icon: ClipboardList, category: 'CARE' },
+  { href: '/prescriptions', label: 'Prescriptions', translationKey: 'nav.prescriptions', icon: FileText, category: 'CARE' },
+  { href: '/fitness', label: 'Fitness', translationKey: 'nav.fitness', icon: Activity, category: 'WELLNESS' },
+  { href: '/vaccinations', label: 'Vaccinations', translationKey: 'nav.vaccinations', icon: Syringe, category: 'WELLNESS' },
+  { href: '/intelligence', label: 'Intelligence', translationKey: 'nav.intelligence', icon: TrendingUp, category: 'WELLNESS' },
+  { href: '/discharge-care', label: 'Discharge Care', translationKey: 'nav.discharge_care', icon: Heart, category: 'WELLNESS' },
+  { href: '/screenings', label: 'Screenings', translationKey: 'nav.screenings', icon: ShieldAlert, category: 'WELLNESS' },
+  { href: '/milestones', label: 'Milestones', translationKey: 'nav.milestones', icon: Baby, category: 'FAMILY' },
+  { href: '/ai-companion', label: 'AI Companion', translationKey: 'nav.ai_companion', icon: Bot, badge: 'AI', category: 'FAMILY' },
+  { href: '/emergency', label: 'Emergency', translationKey: 'nav.emergency', icon: ShieldAlert, category: 'FAMILY' },
+  { href: '/pregnancy', label: 'Pregnancy', translationKey: 'nav.pregnancy', icon: Baby, category: 'FAMILY' },
 ];
 
 const bottomItems: { href: string; label: string; icon: any }[] = [];
@@ -41,6 +43,7 @@ const bottomItems: { href: string; label: string; icon: any }[] = [];
 export function Sidebar() {
   const pathname = usePathname();
   const { sidebarCollapsed, toggleSidebar, mobileSidebarOpen, setMobileSidebarOpen } = useUIStore();
+  const { t } = useTranslation();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => { setMounted(true); }, []);
@@ -108,6 +111,8 @@ export function Sidebar() {
                 {group.items.map((item) => {
                   const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
                   const Icon = item.icon;
+                  const key = `nav.${item.href.replace('/', '').replace('-', '_')}`;
+                  const translatedLabel = t(key) !== key ? t(key) : item.label;
                   return (
                     <Link
                       key={item.href}
@@ -126,7 +131,13 @@ export function Sidebar() {
                         isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'
                       )} />
                       {!sidebarCollapsed && (
-                        <span className="truncate">{item.label}</span>
+                        <span className={cn(
+                          "font-medium transition-all duration-300 whitespace-nowrap",
+                          sidebarCollapsed ? "opacity-0 w-0 translate-x-2" : "opacity-100 w-auto translate-x-0",
+                          isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
+                        )}>
+                          {item.translationKey ? t(item.translationKey) : item.label}
+                        </span>
                       )}
                       {!sidebarCollapsed && item.badge && (
                         <Badge variant="secondary" className="ml-auto text-[9px] px-1.5 py-0 h-[18px] bg-primary/10 text-primary border-0 font-bold">

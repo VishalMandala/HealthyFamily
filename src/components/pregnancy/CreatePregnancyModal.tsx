@@ -87,8 +87,8 @@ export function CreatePregnancyModal({ isOpen, onClose }: CreatePregnancyModalPr
               To start tracking a pregnancy, you need to have a female family member (18+) added to your profiles.
             </p>
             <div className="pt-4">
-              <Button asChild className="bg-[#EC4899] hover:bg-[#DB2777]">
-                <a href="/profiles">Go to Profiles</a>
+              <Button onClick={() => window.location.href = '/profiles'} className="bg-[#EC4899] hover:bg-[#DB2777]">
+                Go to Profiles
               </Button>
             </div>
           </div>

@@ -1,0 +1,50 @@
+{
+  "nav": {
+    "dashboard": "Panel",
+    "profiles": "Perfiles",
+    "vault": "Bóveda de Salud",
+    "insurance": "Seguro",
+    "medications": "Medicamentos",
+    "appointments": "Citas",
+    "find_doctors": "Buscar Doctores",
+    "my_doctors": "Mis Doctores",
+    "telemedicine": "Telemedicina",
+    "visits": "Visitas",
+    "prescriptions": "Recetas",
+    "fitness": "Estado Físico",
+    "vaccinations": "Vacunación",
+    "intelligence": "Inteligencia",
+    "discharge_care": "Atención de Alta",
+    "screenings": "Evaluaciones",
+    "milestones": "Hitos",
+    "ai_companion": "Compañero IA",
+    "emergency": "Emergencia",
+    "pregnancy": "Embarazo",
+    "admin": "Admin"
+  },
+  "bottom_nav": {
+    "home": "Inicio",
+    "meds": "Meds",
+    "add": "Más",
+    "vault": "Bóveda",
+    "more": "Más"
+  },
+  "dashboard": {
+    "greeting": "Buenos días",
+    "subtitle": "Aquí está el resumen de salud de tu familia para hoy",
+    "quick_actions": "Acciones Rápidas",
+    "scan_rx": "Escanear Receta",
+    "book_visit": "Reservar Cita",
+    "log_reading": "Registrar Lectura",
+    "journey": "Mi Viaje",
+    "today_schedule": "Horario de Hoy",
+    "health_alerts": "Alertas de Salud",
+    "no_schedule": "No hay medicamentos programados para hoy",
+    "no_alerts": "No hay alertas de salud críticas por ahora. ¡Sigue así!"
+  },
+  "language": {
+    "english": "English",
+    "hindi": "हिंदी",
+    "spanish": "Español"
+  }
+}

@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { Toaster } from 'sonner';
+import { NotificationManager } from '@/components/pwa/NotificationManager';
+import { SyncEngine } from '@/components/SyncEngine';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -10,11 +12,14 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   display: 'swap',
 });
 
+export const viewport = {
+  themeColor: '#2563EB',
+};
+
 export const metadata: Metadata = {
   title: 'HealthyFamily — Family Healthcare Operating System',
   description: 'Connected health profiles, digital records, and telemedicine for the modern family.',
   manifest: '/manifest.json',
-  themeColor: '#2563EB',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
@@ -45,6 +50,8 @@ export default function RootLayout({
       <body className={`${plusJakartaSans.variable} font-sans antialiased`}>
         <div className="theme-provider bg-background text-foreground min-h-screen">
           {children}
+          <SyncEngine />
+          <NotificationManager />
           <Toaster
             position="top-right"
             richColors

@@ -1,0 +1,45 @@
+{
+  "nav": {
+    "dashboard": "ડેશબોર્ડ",
+    "profiles": "પ્રોફાઇલ્સ",
+    "vault": "હેલ્થ વૉલ્ટ",
+    "insurance": "વીમો",
+    "medications": "દવાઓ",
+    "appointments": "એપોઇન્ટમેન્ટ્સ",
+    "find_doctors": "ડૉક્ટરો શોધો",
+    "my_doctors": "મારા ડૉક્ટરો",
+    "telemedicine": "ટેલિમેડિસિન",
+    "visits": "મુલાકાતો",
+    "prescriptions": "પ્રિસ્ક્રિપ્શન",
+    "fitness": "ફિટનેસ",
+    "vaccinations": "રસીકરણ",
+    "intelligence": "ઇન્ટેલિજન્સ",
+    "discharge_care": "ડિસ્ચાર્જ કેર",
+    "screenings": "સ્ક્રીનીંગ",
+    "milestones": "માઇલસ્ટોન્સ",
+    "ai_companion": "એઆઈ સાથી",
+    "emergency": "ઇમરજન્સી",
+    "pregnancy": "ગર્ભાવસ્થા",
+    "admin": "એડમિન"
+  },
+  "bottom_nav": {
+    "home": "હોમ",
+    "meds": "દવાઓ",
+    "add": "ઉમેરો",
+    "vault": "વૉલ્ટ",
+    "more": "વધુ"
+  },
+  "dashboard": {
+    "greeting": "શુભ સવાર",
+    "subtitle": "અહીં આજે તમારા પરિવારના સ્વાસ્થ્યની ઝાંખી છે",
+    "quick_actions": "ઝડપી ક્રિયાઓ",
+    "scan_rx": "પ્રિસ્ક્રિપ્શન સ્કેન કરો",
+    "book_visit": "એપોઇન્ટમેન્ટ બુક કરો",
+    "log_reading": "રીડિંગ લોગ કરો",
+    "journey": "પ્રવાસ",
+    "today_schedule": "આજનું શેડ્યૂલ",
+    "health_alerts": "આરોગ્ય ચેતવણીઓ",
+    "no_schedule": "આજે કોઈ દવાઓ નિર્ધારિત નથી",
+    "no_alerts": "હાલમાં કોઈ ગંભીર આરોગ્ય ચેતવણીઓ નથી. આમ જ ચાલુ રાખો!"
+  }
+}

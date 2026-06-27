@@ -9,7 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Save, Loader2, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { getDoctorSettings, updateDoctorProfile, updateDoctorFees, updateDoctorWorkingHours, updateDoctorBookingLinks } from '@/app/actions/doctorDashboard';
-import { Calendar, Link as LinkIcon } from 'lucide-react';
+import { Calendar, Link as LinkIcon, Globe } from 'lucide-react';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 
 const SPECIALIZATIONS = [
   'General Practice',
@@ -258,6 +259,24 @@ export default function DoctorSettingsPage() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
+        <Card className="card-healthcare md:col-span-2">
+          <CardHeader>
+            <CardTitle>Preferences</CardTitle>
+            <CardDescription>Manage your app interface preferences.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between p-4 bg-muted/20 rounded-lg border">
+              <div className="flex items-center gap-3">
+                <Globe className="w-5 h-5 text-muted-foreground" />
+                <div>
+                  <p className="text-sm font-medium text-foreground">Language</p>
+                  <p className="text-xs text-muted-foreground">Select your preferred app language</p>
+                </div>
+              </div>
+              <LanguageSwitcher />
+            </div>
+          </CardContent>
+        </Card>
         <Card className="card-healthcare">
           <CardHeader>
             <CardTitle>Professional Profile</CardTitle>

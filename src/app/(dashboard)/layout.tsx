@@ -25,7 +25,7 @@ export default function DashboardLayout({
           )}
         >
           <Header />
-          <main className="px-6 py-8 lg:px-10 lg:py-10 pb-28 lg:pb-10 max-w-[1400px]">
+          <main className="px-6 py-8 lg:px-10 lg:py-10 pb-32 lg:pb-10 max-w-[1400px]">
             {children}
           </main>
         </div>

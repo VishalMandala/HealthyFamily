@@ -99,7 +99,7 @@ Interpretation: Patient shows signs of pre-diabetes with elevated HbA1c and fast
     
     // Upload text file to Supabase Storage
     const { error: uploadError } = await supabase.storage
-      .from('vault')
+      .from('vault_files')
       .upload(filePath, mockReportContent, {
         contentType: 'text/plain',
         upsert: false
@@ -111,7 +111,7 @@ Interpretation: Patient shows signs of pre-diabetes with elevated HbA1c and fast
 
     // Get public URL
     const { data: { publicUrl } } = supabase.storage
-      .from('vault')
+      .from('vault_files')
       .getPublicUrl(filePath);
 
     // Insert into vault_documents

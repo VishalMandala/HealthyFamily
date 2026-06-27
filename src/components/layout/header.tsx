@@ -14,40 +14,41 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuGroup,
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useTranslation } from '@/lib/store/language-store';
 
-function getPageTitle(pathname: string): string {
+function getPageTitleKey(pathname: string): string | null {
   const titles: Record<string, string> = {
-    '/dashboard': 'Dashboard',
-    '/family': 'Family',
-    '/profiles': 'Profiles',
-    '/vault': 'Health Vault',
-    '/medications': 'Medications',
-    '/appointments': 'Appointments',
-    '/prescriptions': 'Prescriptions',
-    '/vaccinations': 'Smart Vaccination Tracker',
-    '/intelligence': 'Health Timeline Intelligence',
-    '/ai-companion': 'AI Companion',
-    '/emergency': 'Emergency Card',
-    '/settings': 'Settings',
-    '/doctor-dashboard': 'Doctor Dashboard',
-    '/doctor-dashboard/appointments': 'Appointments',
-    '/doctor-dashboard/patients': 'Patients',
-    '/doctor-dashboard/hospitals': 'Hospitals',
-    '/doctor-dashboard/settings': 'Settings',
+    '/dashboard': 'nav.dashboard',
+    '/family': 'nav.profiles',
+    '/profiles': 'nav.profiles',
+    '/vault': 'nav.vault',
+    '/medications': 'nav.medications',
+    '/appointments': 'nav.appointments',
+    '/prescriptions': 'nav.prescriptions',
+    '/vaccinations': 'nav.vaccinations',
+    '/intelligence': 'nav.intelligence',
+    '/ai-companion': 'nav.ai_companion',
+    '/emergency': 'nav.emergency',
+    '/settings': 'nav.settings',
+    '/doctor-dashboard': 'nav.dashboard',
+    '/doctor-dashboard/appointments': 'nav.appointments',
+    '/doctor-dashboard/patients': 'nav.profiles',
+    '/doctor-dashboard/hospitals': 'nav.admin',
+    '/doctor-dashboard/settings': 'nav.settings',
   };
   const adminTitles: Record<string, string> = {
-    '/admin': 'Analytics Dashboard',
-    '/admin/providers': 'Doctors',
-    '/admin/hospitals': 'Hospitals & Clinics',
-    '/admin/users': 'User Directory',
-    '/admin/settings': 'Platform Settings',
-    '/admin/broadcasts': 'Broadcasts',
-    '/admin/support': 'Support Tickets',
-    '/admin/content': 'Content Manager',
-    '/admin/logs': 'Health & Logs',
+    '/admin': 'nav.admin',
+    '/admin/providers': 'nav.my_doctors',
+    '/admin/hospitals': 'nav.admin',
+    '/admin/users': 'nav.profiles',
+    '/admin/settings': 'nav.settings',
+    '/admin/broadcasts': 'nav.admin',
+    '/admin/support': 'nav.admin',
+    '/admin/content': 'nav.admin',
+    '/admin/logs': 'nav.admin',
   };
   const allTitles = { ...titles, ...adminTitles };
-  return allTitles[pathname] || 'HealthyFamily';
+  return allTitles[pathname] || null;
 }
 
 function getPageBreadcrumb(pathname: string): string | null {
@@ -105,8 +106,11 @@ export function Header() {
 
   useEffect(() => { setMounted(true); }, []);
 
+  const { t } = useTranslation();
+
   const unreadCount = notifications.filter(n => !n.read).length;
-  const pageTitle = getPageTitle(pathname);
+  const pageTitleKey = getPageTitleKey(pathname);
+  const pageTitle = pageTitleKey ? t(pageTitleKey) : 'HealthyFamily';
   const breadcrumb = getPageBreadcrumb(pathname);
 
   const initials = displayName
@@ -126,13 +130,6 @@ export function Header() {
       <div className="flex items-center justify-between h-full px-6 lg:px-10">
         {/* Left: Mobile menu + title */}
         <div className="flex items-center gap-4">
-          <button
-            className="lg:hidden p-2 rounded-lg hover:bg-muted transition-colors touch-target"
-            onClick={() => setMobileSidebarOpen(true)}
-            aria-label="Open menu"
-          >
-            <Menu className="w-5 h-5 text-muted-foreground" />
-          </button>
           <div>
             {breadcrumb && (
               <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground/60 mb-0.5">

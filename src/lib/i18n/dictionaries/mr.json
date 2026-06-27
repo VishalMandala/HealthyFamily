@@ -1,0 +1,45 @@
+{
+  "nav": {
+    "dashboard": "डॅशबोर्ड",
+    "profiles": "प्रोफाइल्स",
+    "vault": "हेल्थ व्हॉल्ट",
+    "insurance": "विमा",
+    "medications": "औषधे",
+    "appointments": "भेटी",
+    "find_doctors": "डॉक्टर शोधा",
+    "my_doctors": "माझे डॉक्टर",
+    "telemedicine": "टेलिमेडिसिन",
+    "visits": "भेटी",
+    "prescriptions": "प्रिस्क्रिप्शन",
+    "fitness": "फिटनेस",
+    "vaccinations": "लसीकरण",
+    "intelligence": "इंटेलिजन्स",
+    "discharge_care": "डिस्चार्ज केअर",
+    "screenings": "तपासणी",
+    "milestones": "टप्पे",
+    "ai_companion": "एआय साथीदार",
+    "emergency": "आपत्कालीन",
+    "pregnancy": "गर्भधारणा",
+    "admin": "अ‍ॅडमिन"
+  },
+  "bottom_nav": {
+    "home": "होम",
+    "meds": "औषधे",
+    "add": "जोडा",
+    "vault": "व्हॉल्ट",
+    "more": "अधिक"
+  },
+  "dashboard": {
+    "greeting": "शुभ सकाळ",
+    "subtitle": "आज आपल्या कुटुंबाच्या आरोग्याचा आढावा येथे आहे",
+    "quick_actions": "द्रुत क्रिया",
+    "scan_rx": "प्रिस्क्रिप्शन स्कॅन करा",
+    "book_visit": "अपॉइंटमेंट बुक करा",
+    "log_reading": "रीडिंग नोंदवा",
+    "journey": "प्रवास",
+    "today_schedule": "आजचे वेळापत्रक",
+    "health_alerts": "आरोग्य सूचना",
+    "no_schedule": "आज कोणतेही औषध निर्धारित नाही",
+    "no_alerts": "सध्या कोणत्याही गंभीर आरोग्य सूचना नाहीत. असेच चालू ठेवा!"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "nav": {
+    "dashboard": "டாஷ்போர்டு",
+    "profiles": "சுயவிவரங்கள்",
+    "vault": "சுகாதார பெட்டகம்",
+    "insurance": "காப்பீடு",
+    "medications": "மருந்துகள்",
+    "appointments": "சந்திப்புகள்",
+    "find_doctors": "மருத்துவர்களை தேடுங்கள்",
+    "my_doctors": "என் மருத்துவர்கள்",
+    "telemedicine": "தொலை மருத்துவம்",
+    "visits": "வருகைகள்",
+    "prescriptions": "மருந்து சீட்டுகள்",
+    "fitness": "உடற்தகுதி",
+    "vaccinations": "தடுப்பூசிகள்",
+    "intelligence": "நுண்ணறிவு",
+    "discharge_care": "டிஸ்சார்ஜ் பராமரிப்பு",
+    "screenings": "பரிசோதனைகள்",
+    "milestones": "மைல்கற்கள்",
+    "ai_companion": "AI துணை",
+    "emergency": "அவசரம்",
+    "pregnancy": "கர்ப்பம்",
+    "admin": "நிர்வாகி"
+  },
+  "bottom_nav": {
+    "home": "முகப்பு",
+    "meds": "மருந்துகள்",
+    "add": "சேர்",
+    "vault": "பெட்டகம்",
+    "more": "மேலும்"
+  },
+  "dashboard": {
+    "greeting": "காலை வணக்கம்",
+    "subtitle": "இன்று உங்கள் குடும்பத்தின் சுகாதார கண்ணோட்டம் இதோ",
+    "quick_actions": "விரைவான செயல்கள்",
+    "scan_rx": "மருந்துச்சீட்டை ஸ்கேன் செய்",
+    "book_visit": "சந்திப்பு பதிவு செய்",
+    "log_reading": "அளவீட்டை பதிவு செய்",
+    "journey": "பயணம்",
+    "today_schedule": "இன்றைய அட்டவணை",
+    "health_alerts": "சுகாதார எச்சரிக்கைகள்",
+    "no_schedule": "இன்று எந்த மருந்துகளும் திட்டமிடப்படவில்லை",
+    "no_alerts": "தற்போது முக்கியமான சுகாதார எச்சரிக்கைகள் ஏதுமில்லை. இதையே தொடரவும்!"
+  },
+  "language": {
+    "english": "English",
+    "hindi": "हिंदी",
+    "spanish": "Español",
+    "telugu": "తెలుగు",
+    "tamil": "தமிழ்"
+  }
+}

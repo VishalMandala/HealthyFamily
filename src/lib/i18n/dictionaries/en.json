@@ -1,0 +1,50 @@
+{
+  "nav": {
+    "dashboard": "Dashboard",
+    "profiles": "Profiles",
+    "vault": "Health Vault",
+    "insurance": "Insurance Wallet",
+    "medications": "Medications",
+    "appointments": "Appointments",
+    "find_doctors": "Find Doctors",
+    "my_doctors": "My Doctors",
+    "telemedicine": "Telemedicine",
+    "visits": "Visits",
+    "prescriptions": "Prescriptions",
+    "fitness": "Fitness",
+    "vaccinations": "Vaccinations",
+    "intelligence": "Intelligence",
+    "discharge_care": "Discharge Care",
+    "screenings": "Screenings",
+    "milestones": "Milestones",
+    "ai_companion": "AI Companion",
+    "emergency": "Emergency",
+    "pregnancy": "Pregnancy",
+    "admin": "Admin"
+  },
+  "bottom_nav": {
+    "home": "Home",
+    "meds": "Meds",
+    "add": "Add",
+    "vault": "Vault",
+    "more": "More"
+  },
+  "dashboard": {
+    "greeting": "Good morning",
+    "subtitle": "Here is your family's health overview for today",
+    "quick_actions": "Quick Actions",
+    "scan_rx": "Scan Rx",
+    "book_visit": "Book Visit",
+    "log_reading": "Log Reading",
+    "journey": "Journey",
+    "today_schedule": "Today's Schedule",
+    "health_alerts": "Health Alerts",
+    "no_schedule": "No medications scheduled for today",
+    "no_alerts": "No critical health alerts right now. Keep it up!"
+  },
+  "language": {
+    "english": "English",
+    "hindi": "हिंदी",
+    "spanish": "Español"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "nav": {
+    "dashboard": "डैशबोर्ड",
+    "profiles": "प्रोफ़ाइल",
+    "vault": "स्वास्थ्य वॉल्ट",
+    "insurance": "बीमा वॉलेट",
+    "medications": "दवाएं",
+    "appointments": "अपॉइंटमेंट्स",
+    "find_doctors": "डॉक्टर खोजें",
+    "my_doctors": "मेरे डॉक्टर",
+    "telemedicine": "टेलीमेडिसिन",
+    "visits": "विज़िट्स",
+    "prescriptions": "नुस्खे",
+    "fitness": "फिटनेस",
+    "vaccinations": "टीकाकरण",
+    "intelligence": "इंटेलिजेंस",
+    "discharge_care": "डिस्चार्ज केयर",
+    "screenings": "स्क्रीनिंग",
+    "milestones": "माइलस्टोन",
+    "ai_companion": "एआई साथी",
+    "emergency": "आपातकालीन",
+    "pregnancy": "गर्भावस्था",
+    "admin": "एडमिन"
+  },
+  "bottom_nav": {
+    "home": "होम",
+    "meds": "दवाएं",
+    "add": "जोड़ें",
+    "vault": "वॉल्ट",
+    "more": "अधिक"
+  },
+  "dashboard": {
+    "greeting": "सुप्रभात",
+    "subtitle": "यहाँ आज के लिए आपके परिवार का स्वास्थ्य अवलोकन है",
+    "quick_actions": "त्वरित क्रियाएं",
+    "scan_rx": "नुस्खा स्कैन करें",
+    "book_visit": "अपॉइंटमेंट बुक करें",
+    "log_reading": "रीडिंग दर्ज करें",
+    "journey": "स्वास्थ्य यात्रा",
+    "today_schedule": "आज की अनुसूची",
+    "health_alerts": "स्वास्थ्य अलर्ट",
+    "no_schedule": "आज के लिए कोई दवा निर्धारित नहीं है",
+    "no_alerts": "अभी कोई गंभीर स्वास्थ्य अलर्ट नहीं। ऐसे ही बनाए रखें!"
+  },
+  "language": {
+    "english": "English",
+    "hindi": "हिंदी",
+    "spanish": "Español"
+  }
+}

@@ -202,31 +202,39 @@ export default function AdminDashboardPage() {
                 <CardDescription>Recent platform events.</CardDescription>
               </CardHeader>
               <CardContent className="flex-1 overflow-y-auto pr-2 custom-scrollbar max-h-[300px]">
-                {/* Placeholder for Recent Activity */}
                 <div className="space-y-4">
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <div key={i} className="flex items-start gap-3 text-sm">
-                      <div className="w-2 h-2 rounded-full bg-primary mt-1.5 flex-shrink-0" />
-                      <div>
-                        <p className="text-foreground font-medium">New user registered</p>
-                        <p className="text-muted-foreground text-xs">Just now</p>
-                      </div>
+                  {stats.recentLogs?.length > 0 ? (
+                    stats.recentLogs.map((log: any) => {
+                      // Determine colors based on level
+                      let colorClass = "bg-blue-500 text-blue-500";
+                      if (log.level === 'warning') colorClass = "bg-amber-500 text-amber-500";
+                      if (log.level === 'error') colorClass = "bg-red-500 text-red-500";
+                      if (log.level === 'critical') colorClass = "bg-red-700 text-red-700";
+                      if (log.level === 'info') colorClass = "bg-emerald-500 text-emerald-500";
+                      
+                      const timeString = new Date(log.created_at).toLocaleString([], {
+                        month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit'
+                      });
+
+                      return (
+                        <div key={log.id} className="flex items-start gap-3 text-sm">
+                          <div className={`w-2 h-2 rounded-full ${colorClass.split(' ')[0]} mt-1.5 flex-shrink-0`} />
+                          <div>
+                            <p className="text-foreground font-medium">{log.message}</p>
+                            <p className="text-muted-foreground text-xs flex items-center gap-2">
+                              <span>{timeString}</span>
+                              <span className="opacity-50">•</span>
+                              <span className="uppercase text-[10px] tracking-wider">{log.service}</span>
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className="text-center text-muted-foreground py-8 text-sm">
+                      No recent activity.
                     </div>
-                  ))}
-                  <div className="flex items-start gap-3 text-sm">
-                    <div className="w-2 h-2 rounded-full bg-emerald-500 mt-1.5 flex-shrink-0" />
-                    <div>
-                      <p className="text-foreground font-medium">Doctor application submitted</p>
-                      <p className="text-muted-foreground text-xs">2 hours ago</p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-3 text-sm">
-                    <div className="w-2 h-2 rounded-full bg-indigo-500 mt-1.5 flex-shrink-0" />
-                    <div>
-                      <p className="text-foreground font-medium">AI Prescription Analyzed</p>
-                      <p className="text-muted-foreground text-xs">5 hours ago</p>
-                    </div>
-                  </div>
+                  )}
                 </div>
               </CardContent>
             </Card>

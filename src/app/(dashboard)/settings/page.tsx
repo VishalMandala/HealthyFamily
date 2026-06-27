@@ -7,6 +7,9 @@ import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import FamilySettings from './family';
+import { AbhaConnectCard } from '@/components/abha/AbhaConnectCard';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { Globe } from 'lucide-react';
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<'preferences' | 'family'>('family');
@@ -89,6 +92,17 @@ export default function SettingsPage() {
               <Separator />
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
+                  <Globe className="w-5 h-5 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm font-medium text-foreground">Language</p>
+                    <p className="text-xs text-muted-foreground">Select your preferred app language</p>
+                  </div>
+                </div>
+                <LanguageSwitcher />
+              </div>
+              <Separator />
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
                   <Shield className="w-5 h-5 text-muted-foreground" />
                   <div>
                     <p className="text-sm font-medium text-foreground">Data Privacy</p>
@@ -98,6 +112,8 @@ export default function SettingsPage() {
               </div>
             </CardContent>
           </Card>
+
+          <AbhaConnectCard />
 
           <Card className="card-healthcare">
             <CardHeader>

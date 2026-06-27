@@ -5,6 +5,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { createClient } from '@/lib/supabase/client';
+import { db } from '../offline/db';
+import { zustandIdbStorage } from './offline-storage';
 import type {
   User, Family, FamilyMember, PatientProfile, HealthDocument,
   Medication, MedicationLog, AdherenceLog, Appointment, PrescriptionAnalysis,
@@ -299,7 +301,9 @@ interface ProfileState {
   getProfile: (id: string) => PatientProfile | undefined;
 }
 
-export const useProfileStore = create<ProfileState>()((set, get) => ({
+export const useProfileStore = create<ProfileState>()(
+  persist(
+    (set, get) => ({
   profiles: [],
   selectedProfileId: null,
   initialized: false,
@@ -467,6 +471,7 @@ export const useProfileStore = create<ProfileState>()((set, get) => ({
     if (updates.conditions !== undefined) dbUpdates.chronic_conditions = updates.conditions;
     
     await supabase.from('patient_profiles').update(dbUpdates).eq('id', id);
+
   },
   deleteProfile: async (id) => {
     set((s) => ({ profiles: s.profiles.filter(p => p.id !== id) }));
@@ -475,7 +480,8 @@ export const useProfileStore = create<ProfileState>()((set, get) => ({
   },
   selectProfile: (id) => set({ selectedProfileId: id }),
   getProfile: (id) => get().profiles.find(p => p.id === id),
-}));
+}), { name: 'hf-profiles', storage: zustandIdbStorage })
+);
 
 // ── Vault Store ─────────────────────────────────────────────
 
@@ -563,7 +569,9 @@ interface MedicationState {
   getAdherenceForProfile: (profileId: string) => number;
 }
 
-export const useMedicationStore = create<MedicationState>()((set, get) => ({
+export const useMedicationStore = create<MedicationState>()(
+  persist(
+    (set, get) => ({
   medications: [],
   medicationLogs: [],
   initialized: false,
@@ -613,21 +621,29 @@ export const useMedicationStore = create<MedicationState>()((set, get) => ({
   },
   addMedication: async (med) => {
     set((s) => ({ medications: [...s.medications, med] }));
-    const supabase = createClient();
-    await supabase.from('medications').insert({
-      id: med.id,
-      profile_id: med.profileId,
-      name: med.name,
-      dosage: med.dosage,
-      frequency: med.frequency,
-      purpose: med.purpose,
-      prescribed_by: med.prescribedBy,
-      start_date: med.startDate,
-      end_date: med.endDate,
-      instructions: med.instructions,
-      time_of_day: med.timesOfDay,
-      status: med.active ? 'active' : 'inactive'
+    await db.sync_queue.add({
+      action: 'INSERT_MEDICATION',
+      payload: {
+        id: med.id,
+        profile_id: med.profileId,
+        name: med.name,
+        dosage: med.dosage,
+        frequency: med.frequency,
+        purpose: med.purpose,
+        prescribed_by: med.prescribedBy,
+        start_date: med.startDate,
+        end_date: med.endDate,
+        instructions: med.instructions,
+        time_of_day: med.timesOfDay,
+        status: med.active ? 'active' : 'inactive'
+      },
+      status: 'pending',
+      timestamp: new Date().toISOString(),
+      retryCount: 0
     });
+    if (typeof window !== 'undefined' && navigator.onLine) {
+      window.dispatchEvent(new Event('trigger-sync'));
+    }
   },
   updateMedication: async (id, updates) => {
     set((s) => ({
@@ -654,15 +670,15 @@ export const useMedicationStore = create<MedicationState>()((set, get) => ({
     await supabase.from('medications').delete().eq('id', id);
   },
   logMedication: async (medicationId, profileId, status, date) => {
-    const supabase = createClient();
-    
-    // Check if it exists for optimistic update
     const existingIdx = get().medicationLogs.findIndex(
       l => l.medicationId === medicationId && l.date === date
     );
 
+    const tempId = crypto.randomUUID();
+    let actionType = '';
+    let dbPayload: any = null;
+
     if (existingIdx >= 0) {
-      // Update existing
       const existing = get().medicationLogs[existingIdx];
       const updated = { ...existing, status };
       set((s) => {
@@ -670,11 +686,9 @@ export const useMedicationStore = create<MedicationState>()((set, get) => ({
         newLogs[existingIdx] = updated;
         return { medicationLogs: newLogs };
       });
-      
-      await supabase.from('medication_logs').update({ status }).eq('id', existing.id);
+      actionType = 'UPDATE_MEDICATION_LOG';
+      dbPayload = { id: existing.id, status };
     } else {
-      // Insert new
-      const tempId = crypto.randomUUID();
       const newLog: MedicationLog = {
         id: tempId,
         medicationId,
@@ -682,21 +696,27 @@ export const useMedicationStore = create<MedicationState>()((set, get) => ({
         date,
         status
       };
-      
       set((s) => ({ medicationLogs: [...s.medicationLogs, newLog] }));
-      
-      const { data } = await supabase.from('medication_logs').insert({
+      actionType = 'INSERT_MEDICATION_LOG';
+      dbPayload = {
+        tempId,
         profile_id: profileId,
         medication_id: medicationId,
         date,
         status
-      }).select().single();
-      
-      if (data) {
-        set((s) => ({
-          medicationLogs: s.medicationLogs.map(l => l.id === tempId ? { ...l, id: data.id, loggedAt: data.logged_at } : l)
-        }));
-      }
+      };
+    }
+
+    await db.sync_queue.add({
+      action: actionType,
+      payload: dbPayload,
+      status: 'pending',
+      timestamp: new Date().toISOString(),
+      retryCount: 0
+    });
+
+    if (typeof window !== 'undefined' && navigator.onLine) {
+      window.dispatchEvent(new Event('trigger-sync'));
     }
   },
   getMedicationsForProfile: (profileId) =>
@@ -748,7 +768,8 @@ export const useMedicationStore = create<MedicationState>()((set, get) => ({
     const todaysTotal = meds.reduce((sum, m) => sum + m.timesOfDay.length, 0);
     return todaysTotal > 0 ? Math.round((todayLogs.length / todaysTotal) * 100) : 100;
   },
-}));
+}), { name: 'hf-medications', storage: zustandIdbStorage })
+);
 
 // ── Appointment Store ───────────────────────────────────────
 

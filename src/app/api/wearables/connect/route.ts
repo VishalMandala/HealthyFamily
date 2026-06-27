@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createClient as createAdminClient } from '@supabase/supabase-js';
 
 export async function POST(req: NextRequest) {
   try {
@@ -16,7 +17,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    if (!process.env.TERRA_DEV_ID || !process.env.TERRA_API_KEY) {
+    // Attempt to get API keys from Platform Settings using Service Role
+    const supabaseAdmin = createAdminClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+    
+    const { data: settingsData } = await supabaseAdmin
+      .from('platform_settings')
+      .select('key, value')
+      .in('key', ['terra_dev_id', 'terra_api_key']);
+      
+    let devId = process.env.TERRA_DEV_ID;
+    let apiKey = process.env.TERRA_API_KEY;
+    
+    settingsData?.forEach(s => {
+      if (s.key === 'terra_dev_id' && s.value) devId = s.value;
+      if (s.key === 'terra_api_key' && s.value) apiKey = s.value;
+    });
+
+    if (!devId || !apiKey) {
       console.warn('Terra credentials missing. Falling back to mock connection.');
       // Upsert the device connection
       const { data, error } = await supabase
@@ -35,6 +55,7 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json({ 
         success: true, 
+        mock: true,
         message: `Successfully connected ${provider}`,
         connection: data
       });
@@ -44,8 +65,8 @@ export async function POST(req: NextRequest) {
     const response = await fetch('https://api.tryterra.co/v2/auth/generateWidgetSession', {
       method: 'POST',
       headers: {
-        'dev-id': process.env.TERRA_DEV_ID,
-        'x-api-key': process.env.TERRA_API_KEY,
+        'dev-id': devId,
+        'x-api-key': apiKey,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
