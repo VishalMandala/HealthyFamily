@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { GoogleGenAI } from '@google/genai';
+import { indexDocumentForRAG } from './ai-rag';
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -128,6 +129,11 @@ export async function parseDocumentWithAI(documentId: string, profileId: string)
       .from('vault_documents')
       .update({ is_parsed: true })
       .eq('id', documentId);
+      
+    // 6. Trigger RAG Indexing in the background (fire and forget to not block UI)
+    indexDocumentForRAG(documentId, profileId).catch(err => {
+      console.error('Background RAG indexing failed:', err);
+    });
 
     return { success: true, metricsCount: metrics.length };
   } catch (error: any) {

@@ -6,6 +6,9 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
+import { PasswordStrengthIndicator } from '@/components/ui/password-strength';
+import { checkPasswordStrength } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2 } from 'lucide-react';
@@ -29,6 +32,12 @@ export default function RegisterPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    if (!checkPasswordStrength(password).isStrong) {
+      alert("Please ensure your password meets all strength requirements.");
+      return;
+    }
+
     setLoading(true);
     
     const { data, error } = await supabase.auth.signUp({
@@ -148,15 +157,15 @@ export default function RegisterPage() {
           </div>
           <div className="space-y-2">
             <label className="text-sm font-medium leading-none" htmlFor="password">Password *</label>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
               disabled={loading}
               className="h-11"
             />
+            <PasswordStrengthIndicator password={password} />
           </div>
           
           <Button type="submit" className="w-full h-11 text-base font-medium mt-2" disabled={loading}>

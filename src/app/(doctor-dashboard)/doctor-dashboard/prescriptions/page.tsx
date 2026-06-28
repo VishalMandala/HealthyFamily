@@ -11,6 +11,7 @@ import { getDoctorPrescriptions, createQuickPrescription } from '@/app/actions/d
 export default function DoctorPrescriptionsPage() {
   const [prescriptionsHistory, setPrescriptionsHistory] = useState<any[]>([]);
   const [patients, setPatients] = useState<any[]>([]);
+  const [pharmacies, setPharmacies] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -19,6 +20,7 @@ export default function DoctorPrescriptionsPage() {
   const [selectedPatient, setSelectedPatient] = useState('');
   const [diagnosis, setDiagnosis] = useState('');
   const [notes, setNotes] = useState('');
+  const [selectedPharmacy, setSelectedPharmacy] = useState('');
   const [medicines, setMedicines] = useState([{ name: '', dosage: '', frequency: '', duration: '', instructions: '' }]);
 
   useEffect(() => {
@@ -31,6 +33,7 @@ export default function DoctorPrescriptionsPage() {
     if (res.success) {
       setPrescriptionsHistory(res.prescriptions || []);
       setPatients(res.patients || []);
+      setPharmacies(res.pharmacies || []);
     }
     setLoading(false);
   };
@@ -64,9 +67,22 @@ export default function DoctorPrescriptionsPage() {
       diagnosis,
       notes,
       medicines: validMedicines,
+      pharmacyId: selectedPharmacy || undefined,
     });
 
     if (res.success) {
+      if (res.pharmacyId) {
+        fetch('/api/push/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pharmacyId: res.pharmacyId,
+            title: 'New Prescription Received!',
+            body: `Dr. ${res.doctorName} forwarded a new prescription for ${res.patientName}.`,
+            url: '/pharmacy-dashboard/pharmacy/orders'
+          })
+        }).catch(console.error);
+      }
       setIsCreating(false);
       resetForm();
       fetchData();
@@ -77,6 +93,7 @@ export default function DoctorPrescriptionsPage() {
     setSelectedPatient('');
     setDiagnosis('');
     setNotes('');
+    setSelectedPharmacy('');
     setMedicines([{ name: '', dosage: '', frequency: '', duration: '', instructions: '' }]);
   };
 
@@ -128,7 +145,7 @@ export default function DoctorPrescriptionsPage() {
 
             <form onSubmit={handleSubmit} className="space-y-8">
               {/* Basic Info */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Patient *</label>
                   <select
@@ -139,6 +156,19 @@ export default function DoctorPrescriptionsPage() {
                   >
                     <option value="">Select a patient...</option>
                     {patients.map(p => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Route to Pharmacy (Optional)</label>
+                  <select
+                    value={selectedPharmacy}
+                    onChange={(e) => setSelectedPharmacy(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all bg-gray-50/50"
+                  >
+                    <option value="">Do not route to pharmacy</option>
+                    {pharmacies.map(p => (
                       <option key={p.id} value={p.id}>{p.name}</option>
                     ))}
                   </select>

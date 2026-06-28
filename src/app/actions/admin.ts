@@ -88,12 +88,67 @@ export async function getAllDoctors() {
   return data;
 }
 
-export async function getDocumentUrl(path: string) {
+export async function getPendingPharmacies() {
+  await verifyAdminAccess();
+
+  const { data, error } = await supabaseAdmin
+    .from('pharmacies')
+    .select('id, name, address, contact_number, verification_status, verification_documents, created_at')
+    .eq('verification_status', 'pending')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Error fetching pending pharmacies:', error);
+    throw new Error('Failed to fetch pending pharmacies');
+  }
+
+  return data;
+}
+
+export async function verifyPharmacy(pharmacyId: string, status: 'verified' | 'rejected') {
+  await verifyAdminAccess();
+
+  const { error } = await supabaseAdmin
+    .from('pharmacies')
+    .update({ 
+      verification_status: status,
+      is_active: status === 'verified'
+    })
+    .eq('id', pharmacyId);
+
+  if (error) {
+    console.error(`Error updating pharmacy status to ${status}:`, error);
+    throw new Error('Failed to update pharmacy verification status');
+  }
+
+  revalidatePath('/admin');
+  revalidatePath('/admin/providers');
+  return { success: true };
+}
+
+export async function getAllPharmacies() {
+  await verifyAdminAccess();
+
+  const { data, error } = await supabaseAdmin
+    .from('pharmacies')
+    .select('id, name, address, contact_number, verification_status, verification_documents, created_at')
+    .neq('verification_status', 'pending')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Error fetching all pharmacies:', error);
+    throw new Error('Failed to fetch all pharmacies');
+  }
+
+  return data;
+}
+
+export async function getDocumentUrl(path: string, bucket: 'doctor-documents' | 'pharmacy-documents' = 'doctor-documents') {
   await verifyAdminAccess();
   
   const { data, error } = await supabaseAdmin
     .storage
-    .from('doctor-documents')
+    .from(bucket)
     .createSignedUrl(path, 3600); // 1 hour expiry
     
   if (error) {

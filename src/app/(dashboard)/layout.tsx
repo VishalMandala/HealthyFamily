@@ -6,6 +6,7 @@ import { BottomNav } from '@/components/layout/bottom-nav';
 import { useUIStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { SupabaseSyncProvider } from '@/components/SupabaseSyncProvider';
+import { BadgeCelebration } from '@/components/dashboard/BadgeCelebration';
 
 export default function DashboardLayout({
   children,
@@ -30,6 +31,7 @@ export default function DashboardLayout({
           </main>
         </div>
         <BottomNav />
+        <BadgeCelebration />
       </div>
     </SupabaseSyncProvider>
   );

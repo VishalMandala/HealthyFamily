@@ -5,8 +5,10 @@ import { motion, Variants } from 'framer-motion';
 import {
   ClipboardList, Plus, Search, X, Calendar, Stethoscope,
   ChevronDown, FileText, Pill, FlaskConical, CalendarCheck,
-  ChevronRight, AlertCircle,
+  ChevronRight, AlertCircle, Send,
 } from 'lucide-react';
+import { RatingDialog } from '@/components/dashboard/RatingDialog';
+import { getActivePharmacies, forwardToPharmacy } from '@/app/actions/patientPrescriptions';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -207,9 +209,128 @@ function AddVisitForm({
   );
 }
 
+// ── Forward to Pharmacy Modal ───────────────────────────────
+
+function ForwardToPharmacyModal({
+  visit,
+  onClose,
+  onSuccess
+}: {
+  visit: Visit;
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const [pharmacies, setPharmacies] = useState<any[]>([]);
+  const [selectedPharmacy, setSelectedPharmacy] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    async function load() {
+      const res = await getActivePharmacies();
+      if (res.success) {
+        setPharmacies(res.pharmacies || []);
+      }
+      setLoading(false);
+    }
+    load();
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedPharmacy) return;
+    setSubmitting(true);
+    const res = await forwardToPharmacy({
+      visitId: visit.id,
+      profileId: visit.profileId,
+      pharmacyId: selectedPharmacy,
+    });
+    setSubmitting(false);
+    if (res.success) {
+      // Trigger push notification to pharmacy
+      fetch('/api/push/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pharmacyId: res.pharmacyId,
+          title: 'New Prescription Received!',
+          body: `A new prescription has been forwarded for ${res.patientName}.`,
+          url: '/pharmacy-dashboard/pharmacy/orders'
+        })
+      }).catch(console.error);
+
+      onSuccess();
+    } else {
+      alert(res.error || 'Failed to forward prescription');
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ scale: 0.95, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        className="bg-card rounded-3xl shadow-2xl border border-border/50 w-full max-w-md max-h-[85vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between p-6 border-b border-border/50">
+          <div>
+            <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
+              <Send className="w-5 h-5 text-primary" />
+              Forward Prescription
+            </h2>
+            <p className="text-sm text-muted-foreground mt-0.5">Send meds to a pharmacy</p>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-xl hover:bg-muted transition-colors">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div className="bg-primary/5 border border-primary/10 rounded-xl p-4 mb-4">
+            <p className="text-sm font-medium text-foreground mb-2">Prescription includes:</p>
+            <ul className="text-xs text-muted-foreground space-y-1 list-disc list-inside">
+              {visit.prescriptionsGiven.map((rx: any, i: number) => (
+                <li key={i}>{rx.name} ({rx.dosage}) - {rx.frequency}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Select Pharmacy <span className="text-red-500">*</span></label>
+            <Select value={selectedPharmacy} onValueChange={setSelectedPharmacy} required disabled={loading}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder={loading ? "Loading pharmacies..." : "Select a pharmacy..."} />
+              </SelectTrigger>
+              <SelectContent>
+                {pharmacies.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex gap-3 pt-4">
+            <Button type="button" variant="outline" onClick={onClose} className="flex-1" disabled={submitting}>Cancel</Button>
+            <Button type="submit" className="flex-1" disabled={submitting || !selectedPharmacy || pharmacies.length === 0}>
+              {submitting ? 'Forwarding...' : 'Forward to Pharmacy'}
+            </Button>
+          </div>
+        </form>
+      </motion.div>
+    </motion.div>
+  );
+}
+
 // ── Visit Card ──────────────────────────────────────────────
 
-function VisitCard({ visit, expanded, onToggle }: { visit: Visit; expanded: boolean; onToggle: () => void }) {
+function VisitCard({ visit, expanded, onToggle, onForward }: { visit: Visit; expanded: boolean; onToggle: () => void; onForward: () => void }) {
   const statusStyle = STATUS_STYLES[visit.status] || STATUS_STYLES.completed;
 
   return (
@@ -253,6 +374,14 @@ function VisitCard({ visit, expanded, onToggle }: { visit: Visit; expanded: bool
                   >
                     {statusStyle.label}
                   </Badge>
+                  {visit.status === 'completed' && visit.doctorId && (
+                    <RatingDialog
+                      entityType="doctor"
+                      entityId={visit.doctorId}
+                      patientProfileId={visit.profileId}
+                      entityName={visit.doctor?.name || 'the Doctor'}
+                    />
+                  )}
                   <ChevronDown
                     className={cn('w-4 h-4 text-muted-foreground transition-transform', expanded && 'rotate-180')}
                   />
@@ -324,6 +453,18 @@ function VisitCard({ visit, expanded, onToggle }: { visit: Visit; expanded: bool
                       </div>
                     ))}
                   </div>
+                  <Button 
+                    size="sm" 
+                    variant="outline" 
+                    className="w-full mt-3 gap-1.5 border-primary/20 text-primary hover:bg-primary/5"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onForward();
+                    }}
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    Forward to Pharmacy
+                  </Button>
                 </div>
               )}
 
@@ -359,6 +500,7 @@ export default function VisitsPage() {
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
   const [expandedVisitId, setExpandedVisitId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [forwardingVisit, setForwardingVisit] = useState<Visit | null>(null);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => { setMounted(true); }, []);
@@ -522,6 +664,7 @@ export default function VisitsPage() {
               visit={visit}
               expanded={expandedVisitId === visit.id}
               onToggle={() => setExpandedVisitId(expandedVisitId === visit.id ? null : visit.id)}
+              onForward={() => setForwardingVisit(visit)}
             />
           ))}
         </motion.div>
@@ -557,6 +700,18 @@ export default function VisitsPage() {
           profiles={profiles}
           onClose={() => setShowAddModal(false)}
           onSave={handleSaveVisit}
+        />
+      )}
+
+      {/* Forward Prescription Modal */}
+      {forwardingVisit && (
+        <ForwardToPharmacyModal
+          visit={forwardingVisit}
+          onClose={() => setForwardingVisit(null)}
+          onSuccess={() => {
+            setForwardingVisit(null);
+            alert('Prescription forwarded successfully!');
+          }}
         />
       )}
     </motion.div>

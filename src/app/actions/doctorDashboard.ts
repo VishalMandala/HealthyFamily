@@ -106,6 +106,21 @@ export async function getDoctorDashboardStats() {
       appointments: weeklyVolume[date]
     }));
 
+    // Fetch Doctor Rating
+    const { data: ratingData } = await supabase
+      .from('ratings')
+      .select('rating')
+      .eq('entity_type', 'doctor')
+      .eq('doctor_id', doctor.id);
+      
+    let averageRating = 0;
+    let totalRatings = 0;
+    if (ratingData && ratingData.length > 0) {
+      totalRatings = ratingData.length;
+      const sum = ratingData.reduce((acc, row) => acc + row.rating, 0);
+      averageRating = Number((sum / totalRatings).toFixed(1));
+    }
+
     return { 
       success: true, 
       doctor,
@@ -113,6 +128,8 @@ export async function getDoctorDashboardStats() {
       todayVisits: appointments || [],
       hoursLogged,
       weeklyAppointments,
+      averageRating,
+      totalRatings,
       pendingReports: 0 // Mocked for now until report assignment is implemented
     };
   } catch (error: any) {
@@ -162,6 +179,12 @@ export async function scheduleAppointment(data: { profileId: string, title: stri
     const startDateTime = new Date(`${data.date}T${data.time}`);
     const endDateTime = new Date(startDateTime.getTime() + 30 * 60 * 1000);
 
+    const { data: profile } = await supabase
+      .from('patient_profiles')
+      .select('family_id, name')
+      .eq('id', data.profileId)
+      .single();
+
     const { error } = await supabase.from('appointments').insert({
       profile_id: data.profileId,
       title: data.title,
@@ -174,7 +197,12 @@ export async function scheduleAppointment(data: { profileId: string, title: stri
     });
 
     if (error) throw error;
-    return { success: true };
+    return { 
+      success: true, 
+      familyId: profile?.family_id,
+      patientName: profile?.name,
+      doctorName: doctor.name || 'Doctor'
+    };
   } catch (error: any) {
     return { success: false, error: error.message };
   }
@@ -583,9 +611,13 @@ export async function getDoctorPrescriptions() {
       .eq('doctor_id', doctor.id)
       .eq('status', 'active');
 
+    const familyIds = fdData?.map(fd => fd.family_id) || [];
+    
+    // Also fetch pharmacies so doctor can select where to send
+    const { data: pharmaciesData } = await supabase.from('pharmacies').select('*').eq('is_active', true);
+    
     let patients: any[] = [];
-    if (fdData && fdData.length > 0) {
-      const familyIds = fdData.map(fd => fd.family_id);
+    if (familyIds.length > 0) {
       const { data: patientData } = await supabase
         .from('patient_profiles')
         .select('id, name')
@@ -593,7 +625,7 @@ export async function getDoctorPrescriptions() {
       patients = patientData || [];
     }
 
-    return { success: true, prescriptions: data || [], patients };
+    return { success: true, prescriptions: data || [], patients, pharmacies: pharmaciesData || [] };
   } catch (error: any) {
     return { success: false, error: error.message };
   }
@@ -604,11 +636,12 @@ export async function createQuickPrescription(data: {
   medicines: { name: string; dosage: string; frequency: string; duration: string; instructions?: string }[];
   diagnosis?: string;
   notes?: string;
+  pharmacyId?: string;
 }) {
   try {
     const { supabase, doctor } = await getAuthDoctor();
 
-    const { error } = await supabase.from('visits').insert({
+    const { data: visitData, error } = await supabase.from('visits').insert({
       profile_id: data.profileId,
       doctor_id: doctor.id,
       visit_date: new Date().toISOString().split('T')[0],
@@ -618,10 +651,33 @@ export async function createQuickPrescription(data: {
       prescriptions_given: data.medicines,
       tests_ordered: [],
       status: 'completed',
-    });
+    }).select().single();
 
     if (error) throw error;
-    return { success: true };
+
+    let patientName = 'Patient';
+    if (data.pharmacyId && visitData) {
+      const { data: profile } = await supabase.from('patient_profiles').select('name').eq('id', data.profileId).single();
+      if (profile) patientName = profile.name;
+
+      const medsText = data.medicines.map(m => `${m.name} - ${m.dosage} - ${m.frequency}`).join('\n');
+      const { error: pharmacyError } = await supabase.from('pharmacy_orders').insert({
+        patient_profile_id: data.profileId,
+        doctor_id: doctor.id,
+        pharmacy_id: data.pharmacyId,
+        visit_id: visitData.id,
+        status: 'sent_to_pharmacy',
+        pharmacist_notes: `Prescription from Dr. ${doctor.name || 'Doctor'}\nDiagnosis: ${data.diagnosis || 'N/A'}\n\nMedicines:\n${medsText}`
+      });
+      if (pharmacyError) console.error("Error creating pharmacy order:", pharmacyError);
+    }
+
+    return { 
+      success: true, 
+      pharmacyId: data.pharmacyId,
+      patientName,
+      doctorName: doctor.name || 'Doctor'
+    };
   } catch (error: any) {
     return { success: false, error: error.message };
   }

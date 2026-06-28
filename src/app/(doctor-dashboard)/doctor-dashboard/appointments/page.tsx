@@ -157,6 +157,21 @@ function DoctorAppointmentsContent() {
       toast.error('Failed to schedule: ' + res.error);
     } else {
       toast.success('Appointment scheduled successfully!');
+      
+      // Trigger Push Notification to Patient
+      if (res.familyId) {
+        fetch('/api/push/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            familyId: res.familyId,
+            title: 'New Appointment Scheduled',
+            body: `Dr. ${res.doctorName} has scheduled a new appointment for ${res.patientName}.`,
+            url: '/dashboard/visits'
+          })
+        }).catch(console.error);
+      }
+
       setShowScheduleDialog(false);
       setNewAppt(prev => ({ ...prev, date: '' }));
       setSelectedSlot('');

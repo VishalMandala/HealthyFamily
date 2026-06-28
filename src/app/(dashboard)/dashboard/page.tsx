@@ -500,6 +500,7 @@ export default function DashboardPage() {
               <QuickAction label={t('dashboard.book_visit') !== 'dashboard.book_visit' ? t('dashboard.book_visit') : 'Book Appt'} icon={CalendarDays} href="/appointments" color="#2563EB" delay={0.3} />
               <QuickAction label={t('dashboard.scan_rx') !== 'dashboard.scan_rx' ? t('dashboard.scan_rx') : 'Scan Rx'} icon={FileText} href="/prescriptions" color="#F59E0B" delay={0.4} />
               <QuickAction label="My Doctors" icon={Stethoscope} href="/doctors" color="#EC4899" delay={0.5} />
+              <QuickAction label="Pharmacy" icon={Pill} href="/dashboard/pharmacy" color="#14B8A6" delay={0.55} />
               <QuickAction label="Log Visit" icon={ClipboardList} href="/visits" color="#22C55E" delay={0.6} />
               <QuickAction label={t('dashboard.journey') !== 'dashboard.journey' ? t('dashboard.journey') : 'Journey'} icon={Award} href="/dashboard/achievements" color="#F59E0B" delay={0.7} />
             </div>

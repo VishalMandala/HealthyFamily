@@ -6,6 +6,10 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
+import { PasswordStrengthIndicator } from '@/components/ui/password-strength';
+import { checkPasswordStrength } from '@/lib/utils';
+import { useJsApiLoader, Autocomplete } from '@react-google-maps/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Eye, EyeOff, Search, User, Briefcase, MapPin, Shield, Stethoscope, Loader2, BriefcaseMedical, Lock, UploadCloud, FileText } from 'lucide-react';
@@ -42,9 +46,19 @@ const INDIAN_STATES = [
   "Delhi", "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry"
 ];
 
+const libraries: ("places")[] = ["places"];
+
 export default function DoctorRegisterPage() {
   const router = useRouter();
   const supabase = createClient();
+  
+  const { isLoaded } = useJsApiLoader({
+    id: 'google-map-script',
+    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "",
+    libraries: libraries
+  });
+
+  const [autocomplete, setAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -70,8 +84,57 @@ export default function DoctorRegisterPage() {
   // Google Maps Autocomplete has been disabled because the legacy class 
   // is no longer available for new Google Cloud projects created after March 2025.
 
+  const onPlaceChanged = () => {
+    if (autocomplete !== null) {
+      const place = autocomplete.getPlace();
+      
+      let newAddress1 = '';
+      let newCity = '';
+      let newState = '';
+      let newZip = '';
+
+      if (place.address_components) {
+        for (const component of place.address_components) {
+          const componentType = component.types[0];
+          
+          switch (componentType) {
+            case 'street_number':
+              newAddress1 = `${component.long_name} ${newAddress1}`;
+              break;
+            case 'route':
+              newAddress1 += component.long_name;
+              break;
+            case 'locality':
+              newCity = component.long_name;
+              break;
+            case 'administrative_area_level_1':
+              newState = component.long_name;
+              break;
+            case 'postal_code':
+              newZip = component.long_name;
+              break;
+          }
+        }
+      }
+      
+      if (!newAddress1 && place.name) {
+        newAddress1 = place.name;
+      }
+      
+      setAddressLine1(newAddress1.trim());
+      if (newCity) setCity(newCity);
+      if (newState) setState(newState);
+      if (newZip) setPostalCode(newZip.replace(/\D/g, '').slice(0, 6));
+    }
+  };
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    if (!checkPasswordStrength(password).isStrong) {
+      alert("Please ensure your password meets all strength requirements.");
+      return;
+    }
     
     if (password !== confirmPassword) {
       alert("Passwords do not match.");
@@ -270,12 +333,27 @@ export default function DoctorRegisterPage() {
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium leading-none">Address Line 1 *</label>
-              <Input
-                placeholder="Street, Building, Clinic Name"
-                value={addressLine1}
-                onChange={(e) => setAddressLine1(e.target.value)}
-                required disabled={loading}
-              />
+              {isLoaded ? (
+                <Autocomplete
+                  onLoad={(autoC) => setAutocomplete(autoC)}
+                  onPlaceChanged={onPlaceChanged}
+                  options={{ componentRestrictions: { country: "in" } }}
+                >
+                  <Input
+                    placeholder="Search your clinic address..."
+                    value={addressLine1}
+                    onChange={(e) => setAddressLine1(e.target.value)}
+                    required disabled={loading}
+                  />
+                </Autocomplete>
+              ) : (
+                <Input
+                  placeholder="Street, Building, Clinic Name"
+                  value={addressLine1}
+                  onChange={(e) => setAddressLine1(e.target.value)}
+                  required disabled={loading}
+                />
+              )}
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium leading-none">Address Line 2 (Optional)</label>
@@ -388,17 +466,16 @@ export default function DoctorRegisterPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium leading-none">Password *</label>
-                <Input
-                  type="password"
+                <PasswordInput
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required disabled={loading}
                 />
+                <PasswordStrengthIndicator password={password} />
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium leading-none">Confirm Password *</label>
-                <Input
-                  type="password"
+                <PasswordInput
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required disabled={loading}

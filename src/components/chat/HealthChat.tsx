@@ -27,36 +27,24 @@ export function HealthChat() {
     }).join('\n');
   }, [profiles]);
 
-  // Mock vault context (in a real app, we'd use pgvector to fetch relevant docs)
-  const vaultContext = `
-[Document: Recent Blood Test - ${new Date().getFullYear()}]
-Patient: ${profiles[0]?.first_name || user?.name || 'User'}
-Results: 
-- Total Cholesterol: 185 mg/dL (Normal)
-- LDL: 110 mg/dL (Borderline High)
-- HDL: 55 mg/dL (Normal)
-- Fasting Glucose: 92 mg/dL (Normal)
-- Vitamin D: 28 ng/mL (Slightly Low)
-
-[Medication History]
-Patient: ${profiles[0]?.first_name || user?.name || 'User'}
-- Atorvastatin 20mg: Taken daily at night.
-- Vitamin D3 2000 IU: Taken daily in the morning.
-`;
+  // Get all profile IDs to scope the vector search
+  const targetProfileIds = React.useMemo(() => {
+    return profiles.map(p => p.id);
+  }, [profiles]);
 
   const { messages, input, handleInputChange, handleSubmit, isLoading, error } = useChat({
     api: '/api/intelligence/chat',
     body: {
       data: {
         profileContext,
-        vaultContext
+        targetProfileIds
       }
     },
     initialMessages: [
       {
         id: 'initial-greeting',
         role: 'assistant',
-        content: 'Hello! I am your AI Health Assistant. I have access to your Health Vault and family profiles. You can ask me questions like: "What was my last cholesterol reading?" or "What allergies does my son have?"'
+        content: 'Hello! I am your AI Health Assistant. I can securely search your Health Vault documents. You can ask me questions like: "What was my last cholesterol reading?" or "What did the doctor say in my discharge summary?"'
       }
     ]
   });

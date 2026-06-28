@@ -10,9 +10,11 @@ import FamilySettings from './family';
 import { AbhaConnectCard } from '@/components/abha/AbhaConnectCard';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { Globe } from 'lucide-react';
+import { usePushNotifications } from '@/hooks/usePushNotifications';
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<'preferences' | 'family'>('family');
+  const { isSupported, isSubscribed, subscribeToPush, loading: pushLoading } = usePushNotifications();
 
   return (
     <div className="space-y-6 animate-fade-in max-w-3xl mx-auto">
@@ -76,7 +78,15 @@ export default function SettingsPage() {
                     <p className="text-xs text-muted-foreground">Receive medicine and appointment reminders</p>
                   </div>
                 </div>
-                <Switch defaultChecked />
+                <Switch 
+                  checked={isSubscribed} 
+                  disabled={pushLoading || !isSupported}
+                  onCheckedChange={(checked) => {
+                    if (checked && !isSubscribed) {
+                      subscribeToPush();
+                    }
+                  }} 
+                />
               </div>
               <Separator />
               <div className="flex items-center justify-between">

@@ -8,6 +8,7 @@ import {
 import { useTheme } from 'next-themes';
 import { cn } from '@/lib/utils';
 import { useUIStore, useNotificationStore, useAuthStore } from '@/lib/store';
+import { PushNotificationManager } from '@/components/ui/push-notification-manager';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
@@ -142,6 +143,9 @@ export function Header() {
 
         {/* Right: Actions */}
         <div className="flex items-center gap-1.5">
+          <div className="hidden md:block mr-2">
+            <PushNotificationManager />
+          </div>
           {/* Theme toggle */}
           <button
             className="p-2.5 rounded-lg hover:bg-muted transition-colors touch-target"

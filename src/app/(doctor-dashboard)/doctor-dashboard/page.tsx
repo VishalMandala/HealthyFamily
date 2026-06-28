@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { 
   Users, Calendar, Clock, Activity, ArrowRight, Video, 
-  CalendarDays, FileText, Settings, Stethoscope, ClipboardList 
+  CalendarDays, FileText, Settings, Stethoscope, ClipboardList, Star 
 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { createClient } from '@/lib/supabase/client';
@@ -111,6 +111,8 @@ export default function DoctorOverviewPage() {
   const [hoursLogged, setHoursLogged] = useState(0);
   const [pendingReports, setPendingReports] = useState(0);
   const [weeklyAppointments, setWeeklyAppointments] = useState<any[]>([]);
+  const [averageRating, setAverageRating] = useState(0);
+  const [totalRatings, setTotalRatings] = useState(0);
 
   useEffect(() => {
     let channel: any = null;
@@ -128,6 +130,8 @@ export default function DoctorOverviewPage() {
       setHoursLogged(res.hoursLogged || 0);
       setPendingReports(res.pendingReports || 0);
       setWeeklyAppointments(res.weeklyAppointments || []);
+      setAverageRating(res.averageRating || 0);
+      setTotalRatings(res.totalRatings || 0);
       setLoading(false);
 
       // Subscribe to Realtime Updates for Appointments

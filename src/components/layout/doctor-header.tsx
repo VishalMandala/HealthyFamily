@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Menu, Sun, Moon, ChevronDown, Bell } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useUIStore, useAuthStore } from '@/lib/store';
+import { PushNotificationManager } from '@/components/ui/push-notification-manager';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
@@ -76,6 +77,9 @@ export function DoctorHeader() {
 
         {/* Right: Actions */}
         <div className="flex items-center gap-1.5">
+          <div className="hidden md:block mr-2">
+            <PushNotificationManager />
+          </div>
           {/* Notifications */}
           <DropdownMenu>
             <DropdownMenuTrigger className="relative p-2.5 rounded-lg hover:bg-muted transition-colors touch-target">

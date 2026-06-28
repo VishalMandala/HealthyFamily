@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Loader2 } from 'lucide-react';
@@ -116,9 +117,8 @@ export default function LoginPage() {
                   <label className="text-sm font-medium leading-none" htmlFor="password">Password</label>
                   <Link href="#" className="text-sm text-primary hover:underline">Forgot password?</Link>
                 </div>
-                <Input
+                <PasswordInput
                   id="password"
-                  type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -234,6 +234,13 @@ export default function LoginPage() {
           Are you a doctor?{' '}
           <Link href="/doctor/login" className="text-primary font-medium hover:underline">
             Doctor Sign In
+          </Link>
+        </div>
+
+        <div className="text-center text-sm mt-2">
+          Pharmacy Partner?{' '}
+          <Link href="/pharmacy/login" className="text-primary font-medium hover:underline">
+            Pharmacy Sign In
           </Link>
         </div>
       </CardContent>
