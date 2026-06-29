@@ -201,6 +201,7 @@ export function BookConsultationModal({
           {step !== 5 && (
             <button
               onClick={onClose}
+              aria-label="Cancel"
               className="p-2 rounded-xl hover:bg-muted transition-colors"
             >
               <X className="w-5 h-5" />

@@ -69,6 +69,8 @@ export async function bookVirtualAppointment({
 
   const newAppointment = {
     profile_id: profileId,
+    platform_doctor_id: doctorId,
+    doctor_id: doctorId,
     title: `Virtual Consultation with ${doctorName}`,
     doctor_name: doctorName,
     type: 'virtual',

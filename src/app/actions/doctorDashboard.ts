@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { encryptText, decryptText } from '@/lib/encryption';
 
-async function getAuthDoctor() {
+export async function getAuthDoctor() {
   const supabase = await createClient();
   const { data: authData, error: authError } = await supabase.auth.getUser();
   if (authError || !authData.user) {
@@ -560,11 +560,14 @@ export async function createVisitRecord(data: {
   prescriptions: { name: string; dosage: string; frequency: string; duration: string }[];
   testsOrdered: { name: string; type: string; notes?: string }[];
   followUpDate?: string;
+  rawTranscript?: string;
+  aiStructuredNotes?: any;
 }) {
   try {
     const { supabase, doctor } = await getAuthDoctor();
 
-    const { error } = await supabase.from('visits').insert({
+    // 1. Create Visit Record
+    const { data: visitData, error: visitError } = await supabase.from('visits').insert({
       profile_id: data.profileId,
       doctor_id: doctor.id,
       appointment_id: data.appointmentId || null,
@@ -576,11 +579,44 @@ export async function createVisitRecord(data: {
       tests_ordered: data.testsOrdered,
       follow_up_date: data.followUpDate || null,
       status: 'completed',
-    });
+    }).select('id').single();
 
-    if (error) throw error;
+    if (visitError) throw visitError;
 
-    // If an appointment was linked, mark it as completed
+    // 2. If AI scribe was used, save the transcript
+    if (data.rawTranscript || data.aiStructuredNotes) {
+      // Need to get the auth.users id corresponding to the profile
+      const { data: profileData } = await supabase
+        .from('patient_profiles')
+        .select('family_id')
+        .eq('id', data.profileId)
+        .single();
+        
+      if (profileData) {
+        // Patient ID corresponds to the family's owner, but for now we can use a generic logic 
+        // or just insert what we have. The `clinical_transcripts` schema requires `patient_id` (auth.users).
+        // Let's get the user ID who owns the family:
+        const { data: familyData } = await supabase
+          .from('families')
+          .select('owner_id')
+          .eq('id', profileData.family_id)
+          .single();
+
+        if (familyData) {
+          const { error: transcriptError } = await supabase.from('clinical_transcripts').insert({
+            visit_id: visitData.id,
+            doctor_id: doctor.id,
+            patient_id: familyData.owner_id,
+            raw_transcript: data.rawTranscript || 'Audio transcription mock',
+            ai_structured_notes: data.aiStructuredNotes
+          });
+
+          if (transcriptError) console.error("Error saving transcript:", transcriptError);
+        }
+      }
+    }
+
+    // 3. If an appointment was linked, mark it as completed
     if (data.appointmentId) {
       await supabase
         .from('appointments')

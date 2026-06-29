@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion, Variants } from 'framer-motion';
-import { Video, Calendar, Clock, Loader2, Plus, Stethoscope, ChevronRight } from 'lucide-react';
+import { Video, Calendar, Clock, Loader2, Plus, Stethoscope, ChevronRight, CreditCard } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -115,15 +115,24 @@ export default function TelemedicinePage() {
                         </div>
 
                         <div className="mt-5 flex gap-3">
-                          <Link href={`/telemedicine/${appt.id}`} className="flex-1">
-                            <Button 
-                              className={`w-full gap-2 ${isJoinable ? 'bg-green-600 hover:bg-green-700 animate-pulse-subtle shadow-green-500/20' : ''}`}
-                              variant={isJoinable ? 'default' : 'secondary'}
-                            >
-                              <Video className="w-4 h-4" />
-                              {isJoinable ? 'Join Call Now' : 'Enter Waiting Room'}
-                            </Button>
-                          </Link>
+                          {appt.payment_status === 'pending' ? (
+                            <Link href={`/checkout/${appt.id}`} className="flex-1">
+                              <Button className="w-full gap-2 bg-amber-600 hover:bg-amber-700 text-white shadow-amber-500/20">
+                                <CreditCard className="w-4 h-4" />
+                                Pay Now
+                              </Button>
+                            </Link>
+                          ) : (
+                            <Link href={`/telemedicine/${appt.id}`} className="flex-1">
+                              <Button 
+                                className={`w-full gap-2 ${isJoinable ? 'bg-green-600 hover:bg-green-700 animate-pulse-subtle shadow-green-500/20' : ''}`}
+                                variant={isJoinable ? 'default' : 'secondary'}
+                              >
+                                <Video className="w-4 h-4" />
+                                {isJoinable ? 'Join Call Now' : 'Enter Waiting Room'}
+                              </Button>
+                            </Link>
+                          )}
                         </div>
                       </CardContent>
                     </Card>

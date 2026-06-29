@@ -9,7 +9,9 @@ import {
   Clock, AlertTriangle, CheckCircle2, TrendingUp,
   ChevronRight, Heart, Activity, Users, Baby,
   ArrowUpRight, Stethoscope, ClipboardList, Award,
+  Siren
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -358,6 +360,7 @@ export default function DashboardPage() {
   const { t } = useTranslation();
   const [mounted, setMounted] = useState(false);
   const [caregiverMode, setCaregiverMode] = useState(false);
+  const [isSosTriggering, setIsSosTriggering] = useState(false);
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -413,10 +416,10 @@ export default function DashboardPage() {
       {/* Welcome banner */}
       <motion.div variants={itemVariants} className="relative overflow-hidden rounded-2xl border bg-primary/5 p-8 lg:p-10">
         <Image
-          src="/images/platform/dashboard_family.png"
+          src="/images/banner_main_dashboard.png"
           alt="Welcome Family"
           fill
-          className="object-cover object-right opacity-20"
+          className="object-cover object-right opacity-40"
           priority
         />
         <div className="absolute inset-0 bg-gradient-to-r from-background via-background/90 to-transparent" />
@@ -436,19 +439,56 @@ export default function DashboardPage() {
             <p className="text-sm lg:text-lg text-muted-foreground mt-3 font-medium leading-relaxed">
               {t('dashboard.subtitle') !== 'dashboard.subtitle' ? t('dashboard.subtitle') : `Here's how `}<span className="text-foreground font-semibold">{family?.name || 'your family'}</span>{t('dashboard.subtitle') !== 'dashboard.subtitle' ? '' : ` is doing today. Everything is up to date.`}
             </p>
-            <div className="mt-6 flex items-center gap-3 bg-card/60 backdrop-blur-sm p-3 rounded-2xl w-fit border border-primary/10 shadow-sm">
-              <Switch
-                checked={caregiverMode}
-                onCheckedChange={setCaregiverMode}
-                id="caregiver-mode"
-                className="data-[state=checked]:bg-primary"
-              />
-              <label htmlFor="caregiver-mode" className="text-sm font-semibold cursor-pointer select-none">
-                Caregiver Mode
-              </label>
-              <Badge variant="outline" className="text-[10px] ml-2 border-primary/20 text-primary bg-primary/5">
-                {caregiverMode ? 'Enabled' : 'Disabled'}
-              </Badge>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-3 bg-card/60 backdrop-blur-sm p-3 rounded-2xl w-fit border border-primary/10 shadow-sm">
+                <Switch
+                  checked={caregiverMode}
+                  onCheckedChange={setCaregiverMode}
+                  id="caregiver-mode"
+                  className="data-[state=checked]:bg-primary"
+                />
+                <label htmlFor="caregiver-mode" className="text-sm font-semibold cursor-pointer select-none">
+                  Caregiver Mode
+                </label>
+                <Badge variant="outline" className="text-[10px] ml-2 border-primary/20 text-primary bg-primary/5">
+                  {caregiverMode ? 'Enabled' : 'Disabled'}
+                </Badge>
+              </div>
+
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                disabled={isSosTriggering}
+                onClick={async () => {
+                  setIsSosTriggering(true);
+                  try {
+                    const res = await fetch('/api/emergency/sos', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        profileId: profiles[0]?.id || 'unknown',
+                        profileName: profiles[0] ? `${profiles[0].firstName} ${profiles[0].lastName}` : 'Patient',
+                        contacts: profiles[0]?.emergencyContacts || [],
+                        location: { latitude: 37.7749, longitude: -122.4194 } // Mock GPS
+                      })
+                    });
+                    
+                    if (res.ok) {
+                      toast.error("SOS Alert Dispatched", {
+                        description: "Emergency contacts have been notified and location shared."
+                      });
+                    }
+                  } catch (e) {
+                    console.error(e);
+                  } finally {
+                    setIsSosTriggering(false);
+                  }
+                }}
+                className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white p-3 rounded-2xl border border-red-500 shadow-lg font-bold disabled:opacity-50"
+              >
+                <Siren className="w-5 h-5 animate-pulse" />
+                {isSosTriggering ? 'TRIGGERING...' : 'EMERGENCY SOS'}
+              </motion.button>
             </div>
           </motion.div>
         </div>

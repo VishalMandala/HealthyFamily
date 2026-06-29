@@ -8,6 +8,7 @@ import {
   X, AlertCircle, Clock 
 } from 'lucide-react';
 import { getDoctorVisits, createVisitRecord } from '@/app/actions/doctorDashboard';
+import { AIScribe } from './AIScribe';
 
 export default function DoctorVisitsPage() {
   const [visits, setVisits] = useState<any[]>([]);
@@ -23,6 +24,10 @@ export default function DoctorVisitsPage() {
   const [diagnosis, setDiagnosis] = useState('');
   const [notes, setNotes] = useState('');
   const [followUpDate, setFollowUpDate] = useState('');
+  
+  // AI Scribe State
+  const [rawTranscript, setRawTranscript] = useState('');
+  const [aiStructuredNotes, setAiStructuredNotes] = useState<any>(null);
   
   // Prescriptions State
   const [prescriptions, setPrescriptions] = useState([{ name: '', dosage: '', frequency: '', duration: '' }]);
@@ -93,6 +98,8 @@ export default function DoctorVisitsPage() {
       prescriptions: validPrescriptions,
       testsOrdered: validTests,
       followUpDate: followUpDate || undefined,
+      rawTranscript,
+      aiStructuredNotes
     });
 
     if (res.success) {
@@ -109,6 +116,8 @@ export default function DoctorVisitsPage() {
     setDiagnosis('');
     setNotes('');
     setFollowUpDate('');
+    setRawTranscript('');
+    setAiStructuredNotes(null);
     setPrescriptions([{ name: '', dosage: '', frequency: '', duration: '' }]);
     setTests([{ name: '', type: '', notes: '' }]);
   };
@@ -160,6 +169,24 @@ export default function DoctorVisitsPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-8">
+              <AIScribe 
+                onTranscriptionComplete={(data) => {
+                  if (data.reason) setReason(data.reason);
+                  if (data.diagnosis) setDiagnosis(data.diagnosis);
+                  if (data.notes) setNotes(data.notes);
+                  if (data.prescriptions && data.prescriptions.length > 0) {
+                    setPrescriptions(data.prescriptions);
+                  }
+                  if (data.tests && data.tests.length > 0) {
+                    setTests(data.tests);
+                  }
+                  
+                  // Save state for database insertion
+                  setRawTranscript("Mock audio transcript: Patient reports persistent dry cough for the last 4 days accompanied by low-grade fever. Vitals: BP 120/80, HR 85 bpm, Temp 99.8°F...");
+                  setAiStructuredNotes(data);
+                }} 
+              />
+              
               {/* Basic Info */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>

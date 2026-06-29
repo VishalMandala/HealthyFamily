@@ -143,29 +143,27 @@ export default function PregnancyPage() {
   return (
     <div className="space-y-6 animate-fade-in max-w-4xl mx-auto">
       {/* Hero Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-pink-50/80 border border-pink-100 flex flex-col md:flex-row items-center gap-6 p-6 md:p-8 shadow-sm">
-        <div className="absolute inset-0 bg-gradient-to-r from-pink-100/50 to-transparent pointer-events-none" />
+      <div className="relative overflow-hidden rounded-3xl border border-pink-100 flex flex-col items-center md:items-start p-6 md:p-10 shadow-sm min-h-[280px] justify-center">
+        <Image 
+          src="/images/banner_pregnancy.png" 
+          alt="Pregnancy Companion" 
+          fill 
+          className="object-cover object-center opacity-40"
+          priority
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-pink-50/90 via-pink-50/70 to-transparent pointer-events-none" />
         
-        <div className="w-32 h-32 md:w-48 md:h-48 relative flex-shrink-0 rounded-2xl overflow-hidden shadow-sm bg-white border border-pink-200/50 z-10">
-          <Image 
-            src="/images/platform/pregnancy_companion.png" 
-            alt="Pregnancy Companion" 
-            fill 
-            className="object-cover"
-          />
-        </div>
-        
-        <div className="flex-1 text-center md:text-left z-10">
-          <Badge className="mb-3 bg-[#EC4899] text-white border-0">
+        <div className="relative z-10 w-full max-w-lg text-center md:text-left">
+          <Badge className="mb-3 bg-[#EC4899] text-white border-0 shadow-sm">
             Trimester {pregnancy.trimester}
           </Badge>
           <h2 className="text-3xl lg:text-4xl font-bold text-[#831843] flex items-center justify-center md:justify-start gap-2">
             Week {currentWeek}
           </h2>
-          <p className="text-lg text-[#9D174D] mt-1">
+          <p className="text-lg text-[#9D174D] mt-1 font-medium">
             {profile ? formatProfileName(profile) : 'Mom'}&apos;s journey
           </p>
-          <p className="text-sm text-[#BE185D] mt-3 font-medium">
+          <p className="text-sm text-[#BE185D] mt-3 font-semibold">
             🎉 {daysRemaining} days to go! Due {format(new Date(pregnancy.dueDate), 'MMMM d, yyyy')}
           </p>
 

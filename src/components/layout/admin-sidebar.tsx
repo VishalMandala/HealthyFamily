@@ -18,6 +18,7 @@ const adminNavItems = [
   { href: '/admin/users', label: 'User Directory', icon: UserCircle, category: 'MANAGEMENT' },
   { href: '/admin/broadcasts', label: 'Broadcasts', icon: Megaphone, category: 'COMMUNICATION' },
   { href: '/admin/support', label: 'Support Tickets', icon: LifeBuoy, category: 'COMMUNICATION' },
+  { href: '/admin/disputes', label: 'Resolution Center', icon: ShieldCheck, category: 'COMMUNICATION' },
   { href: '/admin/content', label: 'Content Manager', icon: BookOpen, category: 'SYSTEM' },
   { href: '/admin/logs', label: 'Health & Logs', icon: Terminal, category: 'SYSTEM' },
 ];

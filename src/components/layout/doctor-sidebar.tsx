@@ -25,6 +25,7 @@ export const DOCTOR_NAV_GROUPS = [
       { name: 'Appointments', href: '/doctor-dashboard/appointments', icon: Calendar },
       { name: 'Visit Notes', href: '/doctor-dashboard/visits', icon: FileText },
       { name: 'Prescriptions', href: '/doctor-dashboard/prescriptions', icon: Pill },
+      { name: 'Referrals', href: '/doctor-dashboard/referrals', icon: Building },
       { name: 'Telemedicine', href: '/doctor-dashboard/telemedicine', icon: Video },
     ]
   },
