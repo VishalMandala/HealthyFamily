@@ -13,7 +13,7 @@ interface RatingDialogProps {
   entityId: string;
   patientProfileId: string;
   entityName: string;
-  trigger?: React.ReactNode;
+  trigger?: React.ReactElement;
 }
 
 export function RatingDialog({ entityType, entityId, patientProfileId, entityName, trigger }: RatingDialogProps) {
@@ -52,9 +52,9 @@ export function RatingDialog({ entityType, entityId, patientProfileId, entityNam
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        {trigger || <Button variant="outline" size="sm"><Star className="w-4 h-4 mr-2" /> Rate {entityType === 'doctor' ? 'Doctor' : 'Pharmacy'}</Button>}
-      </DialogTrigger>
+      <DialogTrigger 
+        render={trigger || <Button variant="outline" size="sm"><Star className="w-4 h-4 mr-2" /> Rate {entityType === 'doctor' ? 'Doctor' : 'Pharmacy'}</Button>} 
+      />
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Rate your experience</DialogTitle>

@@ -26,6 +26,8 @@ export async function completePharmacyRegistration(pharmacyData: any, authUserId
     throw new Error(pharmacyError?.message || 'Failed to create pharmacy');
   }
 
+  console.log("Attempting to insert pharmacy_staff with user_id:", authUserId, "and pharmacy_id:", pharmacy.id);
+
   // 2. Link the registering user as staff/admin for this pharmacy
   const { data: staff, error: staffError } = await supabaseAdmin
     .from('pharmacy_staff')

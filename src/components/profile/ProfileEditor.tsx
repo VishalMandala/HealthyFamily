@@ -178,7 +178,7 @@ export function ProfileEditor({ profile, open, onClose }: ProfileEditorProps) {
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">Gender</label>
-              <Select value={gender} onValueChange={(val) => setGender(val)}>
+              <Select value={gender} onValueChange={(val) => setGender(val as 'male' | 'female' | 'other' | 'prefer-not-to-say')}>
                 <SelectTrigger className="w-full h-10">
                   <SelectValue placeholder="Select Gender" />
                 </SelectTrigger>

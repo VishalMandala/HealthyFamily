@@ -93,6 +93,7 @@ export interface Surgery {
 export interface PatientProfile extends Timestamped {
   id: UUID;
   familyId: UUID;
+  relationship?: string;
   firstName: string;
   middleName?: string;
   lastName: string;
@@ -101,6 +102,7 @@ export interface PatientProfile extends Timestamped {
   bloodGroup: BloodGroup;
   avatarUrl?: string;
   phone?: string;
+  email?: string;
   conditions: MedicalCondition[];
   allergies: Allergy[];
   surgeries: Surgery[];
@@ -109,6 +111,8 @@ export interface PatientProfile extends Timestamped {
   abhaNumber?: string;
   abhaLinkedAt?: string;
   isAbhaLinked?: boolean;
+  xp: number;
+  level: number;
 }
 
 // ── Health Vault ────────────────────────────────────────────

@@ -6,11 +6,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
-import { useAuthStore } from '@/lib/store';
+import { useProfileStore } from '@/lib/store';
 import { Progress } from '@/components/ui/progress';
 
 export function AbhaOtpModal({ isOpen, onClose }: { isOpen: boolean, onClose: () => void }) {
-  const { currentProfile, fetchProfile } = useAuthStore();
+  const { profiles, selectedProfileId, updateProfile } = useProfileStore();
+  const currentProfile = profiles.find(p => p.id === selectedProfileId) || (profiles.length > 0 ? profiles[0] : null);
   const [step, setStep] = useState<'init' | 'otp' | 'syncing' | 'success'>('init');
   const [abhaNumber, setAbhaNumber] = useState('');
   const [otp, setOtp] = useState('');
@@ -64,7 +65,7 @@ export function AbhaOtpModal({ isOpen, onClose }: { isOpen: boolean, onClose: ()
       
       // Update local profile state if needed (or fetch from DB)
       if (currentProfile) {
-         fetchProfile(currentProfile.id);
+         updateProfile(currentProfile.id, { isAbhaLinked: true, abhaNumber });
       }
       
       setStep('syncing');

@@ -6,8 +6,9 @@ import {
   FolderHeart, Upload, Search, Grid3X3, List,
   FileText, File, Eye, Trash2, X, CheckCircle2,
   CloudUpload, FileImage, FileScan, Shield, User,
-  RefreshCw, Loader2
+  RefreshCw, Loader2, Sparkles
 } from 'lucide-react';
+import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -293,13 +294,18 @@ export default function VaultPage() {
           </div>
         </div>
         <div className="flex gap-2">
+          <Link href="/vault/chat">
+            <Button className="gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-500/30 transition-all hover:scale-105">
+              <Sparkles className="w-4 h-4" /> Ask Health Vault AI
+            </Button>
+          </Link>
           {profiles.find(p => p.id === currentProfileId)?.isAbhaLinked && (
             <Button variant="outline" className="gap-1.5 bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800" onClick={handleAbhaSync} disabled={isSyncingAbha}>
               <RefreshCw className={cn("w-4 h-4", isSyncingAbha && "animate-spin")} /> 
               Sync from ABHA
             </Button>
           )}
-          <Button className="gap-1.5" onClick={() => setShowUploadModal(true)}>
+          <Button variant="outline" className="gap-1.5" onClick={() => setShowUploadModal(true)}>
             <Upload className="w-4 h-4" /> Upload Document
           </Button>
         </div>

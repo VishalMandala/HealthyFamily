@@ -143,6 +143,16 @@ export function Header() {
 
         {/* Right: Actions */}
         <div className="flex items-center gap-1.5">
+          {primaryProfile && (
+            <div className="hidden sm:flex items-center gap-2 mr-2 cursor-pointer hover:bg-muted p-1.5 rounded-lg transition-colors" onClick={() => router.push('/milestones')}>
+              <div className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/20 text-primary">
+                <span className="text-[10px] font-bold">L{primaryProfile.level || 1}</span>
+              </div>
+              <div className="flex flex-col">
+                <span className="text-[10px] font-bold leading-tight">{primaryProfile.xp || 0} XP</span>
+              </div>
+            </div>
+          )}
           <div className="hidden md:block mr-2">
             <PushNotificationManager />
           </div>

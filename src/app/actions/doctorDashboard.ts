@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { encryptText, decryptText } from '@/lib/encryption';
 
 async function getAuthDoctor() {
   const supabase = await createClient();
@@ -537,7 +538,13 @@ export async function getDoctorVisits() {
       patients = patientData || [];
     }
 
-    return { success: true, visits: data || [], patients };
+    // Decrypt notes
+    const decryptedData = data?.map(visit => ({
+      ...visit,
+      notes: decryptText(visit.notes)
+    }));
+
+    return { success: true, visits: decryptedData || [], patients };
   } catch (error: any) {
     return { success: false, error: error.message };
   }
@@ -564,7 +571,7 @@ export async function createVisitRecord(data: {
       visit_date: data.visitDate,
       reason: data.reason,
       diagnosis: data.diagnosis,
-      notes: data.notes,
+      notes: encryptText(data.notes),
       prescriptions_given: data.prescriptions,
       tests_ordered: data.testsOrdered,
       follow_up_date: data.followUpDate || null,
@@ -647,7 +654,7 @@ export async function createQuickPrescription(data: {
       visit_date: new Date().toISOString().split('T')[0],
       reason: data.diagnosis || 'Prescription',
       diagnosis: data.diagnosis || '',
-      notes: data.notes || '',
+      notes: encryptText(data.notes || ''),
       prescriptions_given: data.medicines,
       tests_ordered: [],
       status: 'completed',
@@ -667,7 +674,7 @@ export async function createQuickPrescription(data: {
         pharmacy_id: data.pharmacyId,
         visit_id: visitData.id,
         status: 'sent_to_pharmacy',
-        pharmacist_notes: `Prescription from Dr. ${doctor.name || 'Doctor'}\nDiagnosis: ${data.diagnosis || 'N/A'}\n\nMedicines:\n${medsText}`
+        pharmacist_notes: encryptText(`Prescription from Dr. ${doctor.name || 'Doctor'}\nDiagnosis: ${data.diagnosis || 'N/A'}\n\nMedicines:\n${medsText}`)
       });
       if (pharmacyError) console.error("Error creating pharmacy order:", pharmacyError);
     }

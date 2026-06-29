@@ -35,6 +35,7 @@ const navItems = [
   { href: '/milestones', label: 'Milestones', translationKey: 'nav.milestones', icon: Baby, category: 'FAMILY' },
   { href: '/ai-companion', label: 'AI Companion', translationKey: 'nav.ai_companion', icon: Bot, badge: 'AI', category: 'FAMILY' },
   { href: '/emergency', label: 'Emergency', translationKey: 'nav.emergency', icon: ShieldAlert, category: 'FAMILY' },
+  { href: '/dashboard/emergency-vault', label: 'Offline Vault', translationKey: 'nav.offline_vault', icon: ShieldAlert, category: 'FAMILY' },
   { href: '/pregnancy', label: 'Pregnancy', translationKey: 'nav.pregnancy', icon: Baby, category: 'FAMILY' },
 ];
 

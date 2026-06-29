@@ -1,5 +1,5 @@
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
-import { streamText, Message } from 'ai';
+import { streamText } from 'ai';
 import { GoogleGenAI } from '@google/genai';
 import { createClient } from '@/lib/supabase/server';
 
@@ -85,7 +85,7 @@ INSTRUCTIONS:
       temperature: 0.2, // Keep it grounded and analytical
     });
 
-    return result.toDataStreamResponse();
+    return result.toTextStreamResponse();
   } catch (error) {
     console.error('Error in chat route:', error);
     return new Response('Internal Server Error', { status: 500 });

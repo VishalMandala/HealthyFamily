@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { useChat } from 'ai/react';
+import { useChat } from '@ai-sdk/react';
 import { Bot, Send, User, Loader2, Sparkles, AlertTriangle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,8 +21,8 @@ export function HealthChat() {
     if (!profiles || profiles.length === 0) return 'No family profiles found.';
     
     return profiles.map(p => {
-      const basic = `Name: ${p.first_name} ${p.last_name}, Age: ${p.age}, Gender: ${p.gender}`;
-      const health = `Blood Type: ${p.blood_type || 'Unknown'}, Allergies: ${p.allergies?.join(', ') || 'None reported'}, Chronic Conditions: ${p.chronic_conditions?.join(', ') || 'None reported'}`;
+      const basic = `Name: ${p.firstName} ${p.lastName}, DOB: ${p.dateOfBirth}, Gender: ${p.gender}`;
+      const health = `Blood Type: ${p.bloodGroup || 'Unknown'}, Allergies: ${p.allergies?.map(a => a.name).join(', ') || 'None reported'}, Chronic Conditions: ${p.conditions?.map(c => c.name).join(', ') || 'None reported'}`;
       return `[Profile]\n${basic}\n${health}\n`;
     }).join('\n');
   }, [profiles]);
@@ -32,7 +32,7 @@ export function HealthChat() {
     return profiles.map(p => p.id);
   }, [profiles]);
 
-  const { messages, input, handleInputChange, handleSubmit, isLoading, error } = useChat({
+  const { messages, input, handleInputChange, handleSubmit, isLoading, error } = (useChat as any)({
     api: '/api/intelligence/chat',
     body: {
       data: {
@@ -75,7 +75,7 @@ export function HealthChat() {
       <CardContent className="flex-1 p-0 overflow-hidden relative">
         <ScrollArea className="h-full p-4" ref={scrollRef}>
           <div className="space-y-6 pb-4">
-            {messages.map((message) => (
+            {messages.map((message: any) => (
               <div
                 key={message.id}
                 className={cn(
@@ -103,17 +103,18 @@ export function HealthChat() {
                   {message.role === 'user' ? (
                     message.content
                   ) : (
-                    <ReactMarkdown 
-                      className="break-words"
-                      components={{
-                        p: ({node, ...props}) => <p className="mb-2 last:mb-0" {...props} />,
-                        ul: ({node, ...props}) => <ul className="list-disc pl-4 mb-2 last:mb-0" {...props} />,
-                        li: ({node, ...props}) => <li className="mb-1" {...props} />,
-                        strong: ({node, ...props}) => <strong className="font-semibold text-primary/90" {...props} />,
-                      }}
-                    >
-                      {message.content}
-                    </ReactMarkdown>
+                    <div className="break-words">
+                      <ReactMarkdown 
+                        components={{
+                          p: ({node, ...props}) => <p className="mb-2 last:mb-0" {...props} />,
+                          ul: ({node, ...props}) => <ul className="list-disc pl-4 mb-2 last:mb-0" {...props} />,
+                          li: ({node, ...props}) => <li className="mb-1" {...props} />,
+                          strong: ({node, ...props}) => <strong className="font-semibold text-primary/90" {...props} />,
+                        }}
+                      >
+                        {message.content}
+                      </ReactMarkdown>
+                    </div>
                   )}
                 </div>
               </div>
@@ -156,7 +157,7 @@ export function HealthChat() {
           <Button 
             type="submit" 
             size="icon" 
-            disabled={isLoading || !input.trim()}
+            disabled={isLoading || !input?.trim()}
             className="shrink-0 transition-transform active:scale-95"
           >
             {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}

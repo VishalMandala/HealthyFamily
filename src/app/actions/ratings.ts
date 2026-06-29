@@ -11,7 +11,7 @@ export async function submitRating(data: {
   rating: number;
   reviewText?: string;
 }) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
@@ -82,7 +82,7 @@ export async function submitRating(data: {
 }
 
 export async function getEntityRatings(entityType: 'doctor' | 'pharmacy', entityId: string) {
-  const supabase = createClient();
+  const supabase = await createClient();
   
   const idColumn = entityType === 'doctor' ? 'doctor_id' : 'pharmacy_id';
   
@@ -105,7 +105,7 @@ export async function getEntityRatings(entityType: 'doctor' | 'pharmacy', entity
 }
 
 export async function getEntityAverageRating(entityType: 'doctor' | 'pharmacy', entityId: string) {
-  const supabase = createClient();
+  const supabase = await createClient();
   
   const idColumn = entityType === 'doctor' ? 'doctor_id' : 'pharmacy_id';
   

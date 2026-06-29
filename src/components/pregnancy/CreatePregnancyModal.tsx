@@ -103,7 +103,7 @@ export function CreatePregnancyModal({ isOpen, onClose }: CreatePregnancyModalPr
 
             <div className="space-y-2">
               <Label htmlFor="profileId">Expecting Mother</Label>
-              <Select value={profileId} onValueChange={setProfileId} required>
+              <Select value={profileId} onValueChange={(val) => setProfileId(val || '')} required>
                 <SelectTrigger>
                   <SelectValue placeholder="Select family member" />
                 </SelectTrigger>

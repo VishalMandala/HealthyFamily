@@ -9,11 +9,12 @@ import { db } from '../offline/db';
 import { zustandIdbStorage } from './offline-storage';
 import type {
   User, Family, FamilyMember, PatientProfile, HealthDocument,
-  Medication, MedicationLog, AdherenceLog, Appointment, PrescriptionAnalysis,
+  Medication, MedicationLog, AdherenceLog, Appointment, PrescriptionAnalysis, ExtractedMedicine,
   PregnancyProfile, ActivityItem, Notification, AIConversation,
   Vaccination, HealthMetric, HealthMetricType, RadiologyReport,
   DischargeCareplan, MilestoneAchievement
 } from '@/lib/types';
+import { extractPrescriptionWithAI } from '@/app/actions/ai-prescription';
 import {
   mockCurrentUser, mockFamily, mockFamilyMembers, mockProfiles,
   mockDocuments, mockMedications, mockAdherenceLogs, mockAppointments,
@@ -332,6 +333,8 @@ export const useProfileStore = create<ProfileState>()(
         abhaNumber: d.abha_number,
         abhaLinkedAt: d.abha_linked_at,
         isAbhaLinked: d.is_abha_linked,
+        xp: d.xp || 0,
+        level: d.level || 1,
         createdAt: d.created_at,
         updatedAt: d.updated_at || d.created_at
       }));
@@ -394,6 +397,8 @@ export const useProfileStore = create<ProfileState>()(
               abhaNumber: insertedData.abha_number,
               abhaLinkedAt: insertedData.abha_linked_at,
               isAbhaLinked: insertedData.is_abha_linked,
+              xp: insertedData.xp || 0,
+              level: insertedData.level || 1,
               createdAt: insertedData.created_at,
               updatedAt: insertedData.updated_at || insertedData.created_at
             };
@@ -446,6 +451,8 @@ export const useProfileStore = create<ProfileState>()(
         allergies: [],
         surgeries: [],
         medicalHistory: [],
+        xp: data.xp || 0,
+        level: data.level || 1,
         createdAt: data.created_at,
         updatedAt: data.updated_at || data.created_at
       };
@@ -972,46 +979,28 @@ export const usePrescriptionStore = create<PrescriptionState>()((set, get) => ({
     }
   },
   analyzeAndAddPrescription: async (imageUrl, base64Data, mimeType, profileId, documentId) => {
-    const res = await fetch('/api/analyze-prescription', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ imageBase64: base64Data, mimeType })
-    });
+    // We pass base64Data and let the Server Action handle Gemini, insertion, Gamification XP, and revalidation.
+    const result = await extractPrescriptionWithAI(base64Data, mimeType, profileId, documentId);
     
-    if (!res.ok) {
-      throw new Error('Failed to analyze prescription');
+    if (!result.success || !result.analysis) {
+      throw new Error(result.error || 'Failed to analyze prescription');
     }
     
-    const result = await res.json();
-    
     const newAnalysis: PrescriptionAnalysis = {
-      id: crypto.randomUUID(),
-      profileId,
-      documentId,
-      imageUrl,
-      doctorName: result.doctorName,
-      date: result.date || new Date().toISOString().split('T')[0],
-      medicines: result.medicines.map((m: any) => ({ ...m, id: crypto.randomUUID() })),
-      aiNotes: result.aiNotes,
-      disclaimer: result.disclaimer,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
+      id: result.analysis.id,
+      profileId: result.analysis.profile_id,
+      documentId: result.analysis.document_id || undefined,
+      imageUrl: result.analysis.image_url,
+      doctorName: result.analysis.doctor_name || undefined,
+      date: result.analysis.date,
+      medicines: result.analysis.medicines,
+      aiNotes: result.analysis.ai_notes || undefined,
+      disclaimer: result.analysis.disclaimer || '',
+      createdAt: result.analysis.created_at,
+      updatedAt: result.analysis.updated_at
     };
     
     set((s) => ({ analyses: [newAnalysis, ...s.analyses] }));
-    
-    const supabase = createClient();
-    await supabase.from('prescription_analyses').insert({
-      id: newAnalysis.id,
-      profile_id: newAnalysis.profileId,
-      document_id: newAnalysis.documentId,
-      image_url: newAnalysis.imageUrl,
-      doctor_name: newAnalysis.doctorName,
-      date: newAnalysis.date,
-      medicines: newAnalysis.medicines,
-      ai_notes: newAnalysis.aiNotes,
-      disclaimer: newAnalysis.disclaimer
-    });
     
     return newAnalysis;
   }

@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
             const dateStr = item.metadata?.start_time?.split('T')[0];
             if (!dateStr) continue;
 
-            await supabaseAdmin.from('fitness_daily').upsert({
+            const fitnessRecord = {
               profile_id: profileId,
               date: dateStr,
               steps: item.distance_data?.steps || 0,

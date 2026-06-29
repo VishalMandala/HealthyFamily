@@ -9,6 +9,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { getTelemedicineAppointments } from '@/app/actions/telemedicine';
 import { BookConsultationModal } from '@/components/telemedicine/BookConsultationModal';
+import { RatingModal } from '@/components/telemedicine/RatingModal';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
@@ -27,6 +28,7 @@ export default function TelemedicinePage() {
   const [appointments, setAppointments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showBookingModal, setShowBookingModal] = useState(false);
+  const [ratingEntity, setRatingEntity] = useState<{ id: string, name: string } | null>(null);
 
   useEffect(() => {
     loadAppointments();
@@ -156,6 +158,19 @@ export default function TelemedicinePage() {
                       <h4 className="text-sm font-medium text-foreground truncate">{appt.title}</h4>
                       <p className="text-xs text-muted-foreground">{format(new Date(appt.date_time), 'MMM d, yyyy • h:mm a')}</p>
                     </div>
+                    {appt.doctor_id && (
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="text-xs"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setRatingEntity({ id: appt.doctor_id, name: appt.doctor_name || 'Doctor' });
+                        }}
+                      >
+                        Rate Visit
+                      </Button>
+                    )}
                     <ChevronRight className="w-5 h-5 text-muted-foreground" />
                   </div>
                 ))}
@@ -169,6 +184,16 @@ export default function TelemedicinePage() {
         <BookConsultationModal 
           onClose={() => setShowBookingModal(false)}
           onSuccess={handleBookingSuccess}
+        />
+      )}
+      
+      {ratingEntity && (
+        <RatingModal
+          isOpen={true}
+          onClose={() => setRatingEntity(null)}
+          entityType="doctor"
+          entityId={ratingEntity.id}
+          entityName={ratingEntity.name}
         />
       )}
     </motion.div>

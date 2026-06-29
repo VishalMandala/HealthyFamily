@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { TrendingUp, TrendingDown, Activity, ActivitySquare, AlertCircle, CheckCircle2, Plus, X, ScanText, Loader2, Database, Upload, FileHeart, Stethoscope } from 'lucide-react';
+import { TrendingUp, TrendingDown, Activity, ActivitySquare, AlertCircle, CheckCircle2, Plus, X, ScanText, Loader2, Database, Upload, FileHeart, Stethoscope, Sparkles } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceArea } from 'recharts';
 import { cn } from '@/lib/utils';
 import type { HealthMetric } from '@/lib/types';
@@ -314,7 +314,13 @@ export default function IntelligencePage() {
           <h1 className="text-2xl font-bold text-foreground">Health Intelligence Hub</h1>
           <p className="text-muted-foreground">Plain English insights and longitudinal tracking of your family's vital health markers.</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href="/intelligence/briefings">
+            <Button variant="default" className="gap-2 bg-gradient-to-r from-primary to-primary/80 shrink-0">
+              <Sparkles className="w-4 h-4" />
+              Monthly Briefing
+            </Button>
+          </Link>
           <Button onClick={generateDemoData} disabled={isGenerating} variant="outline" className="gap-2 shrink-0 border-blue-500/20 text-blue-600 hover:bg-blue-500/5">
             {isGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Database className="w-4 h-4" />}
             Seed Demo Data

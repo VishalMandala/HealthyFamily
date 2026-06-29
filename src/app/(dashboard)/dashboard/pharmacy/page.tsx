@@ -11,6 +11,8 @@ import { toast } from 'sonner';
 
 type PharmacyOrder = {
   id: string;
+  pharmacy_id: string;
+  patient_profile_id: string;
   status: string;
   billing_amount: number | null;
   pharmacist_notes: string | null;

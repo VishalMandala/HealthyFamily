@@ -232,7 +232,7 @@ export function AddAppointmentDialog({
               </div>
               <div className="space-y-2">
                 <Label>Duration</Label>
-                <Select value={duration.toString()} onValueChange={(val) => setDuration(parseInt(val, 10))}>
+                <Select value={duration.toString()} onValueChange={(val) => setDuration(parseInt(val || '30', 10))}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>

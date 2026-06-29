@@ -1,180 +1,91 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
-// Initialize a Supabase client with the service role key since this is a webhook
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-
-const supabase = createClient(supabaseUrl, supabaseServiceKey);
-
-export async function POST(req: NextRequest) {
+// Mock Webhook for Wearable Integrations (HealthKit / Google Fit)
+export async function POST(req: Request) {
   try {
-    const signature = req.headers.get('terra-signature');
-    if (!signature) {
-      return NextResponse.json({ error: 'Missing signature' }, { status: 401 });
+    const payload = await req.json();
+    const { provider, provider_user_id, metrics } = payload;
+    
+    // In a real integration, we'd verify a webhook signature from the provider here.
+
+    if (!provider || !provider_user_id || !metrics) {
+      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    // In a full production implementation, verify the HMAC signature here
-    // using process.env.TERRA_WEBHOOK_SECRET
+    const supabaseAdmin = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
 
-    const body = await req.json();
-    const { type, user, data } = body;
+    // 1. Resolve which patient profile this device belongs to
+    const { data: connection } = await supabaseAdmin
+      .from('device_connections')
+      .select('profile_id')
+      .eq('provider', provider)
+      .eq('provider_user_id', provider_user_id)
+      .single();
 
-    if (!user || !user.reference_id) {
-      return NextResponse.json({ error: 'Invalid user data' }, { status: 400 });
+    if (!connection) {
+      return NextResponse.json({ error: 'Device connection not found' }, { status: 404 });
     }
 
-    const profileId = user.reference_id;
-    const provider = user.provider;
+    const profileId = connection.profile_id;
+    const today = new Date().toISOString().split('T')[0];
 
-    console.log(`[TERRA WEBHOOK] Received ${type} event for profile ${profileId}`);
+    // 2. Upsert daily metrics
+    const { error: upsertError } = await supabaseAdmin
+      .from('fitness_daily')
+      .upsert({
+        profile_id: profileId,
+        date: today,
+        steps: metrics.steps,
+        calories_burned: metrics.calories_burned,
+        active_minutes: metrics.active_minutes,
+        avg_heart_rate: metrics.avg_heart_rate,
+        source: provider
+      }, { onConflict: 'profile_id, date' });
 
-    switch (type) {
-      case 'auth_success':
-        // User successfully authenticated a wearable device
-        const { error: authError } = await supabase
-          .from('device_connections')
-          .upsert({
-            profile_id: profileId,
-            provider: provider.toLowerCase(),
-            provider_user_id: user.user_id,
-            status: 'active',
-            metadata: { connected_via: 'terra', terra_user_id: user.user_id },
-            updated_at: new Date().toISOString()
-          }, { onConflict: 'profile_id, provider' });
+    if (upsertError) {
+      console.error('Error saving metrics:', upsertError);
+      return NextResponse.json({ error: 'Failed to save metrics' }, { status: 500 });
+    }
+    
+    // Update last synced at
+    await supabaseAdmin
+      .from('device_connections')
+      .update({ last_synced_at: new Date().toISOString() })
+      .eq('profile_id', profileId)
+      .eq('provider', provider);
 
-        if (authError) {
-          console.error('Failed to upsert device connection:', authError);
-          return NextResponse.json({ error: 'Database error' }, { status: 500 });
-        }
-        break;
+    // 3. Check for Gamification XP
+    let xpToAward = 0;
+    if (metrics.steps && metrics.steps >= 10000) {
+      xpToAward += 50; // Award 50 XP for hitting 10k steps
+    }
+    if (metrics.active_minutes && metrics.active_minutes >= 30) {
+      xpToAward += 50; // Award 50 XP for 30 active minutes
+    }
 
-      case 'daily':
-        if (!data || !Array.isArray(data)) break;
+    if (xpToAward > 0) {
+      const { data: profile } = await supabaseAdmin
+        .from('patient_profiles')
+        .select('xp')
+        .eq('id', profileId)
+        .single();
         
-        for (const item of data) {
-          const dateStr = item.metadata?.start_time?.split('T')[0];
-          if (!dateStr) continue;
-
-          await supabase.from('fitness_daily').upsert({
-            profile_id: profileId,
-            date: dateStr,
-            steps: item.distance_data?.steps || 0,
-            calories_burned: item.calories_data?.net_activity_calories || 0,
-            active_minutes: item.active_durations_data?.activity_seconds ? Math.floor(item.active_durations_data.activity_seconds / 60) : 0,
-            distance_meters: item.distance_data?.distance_meters || 0,
-            floors_climbed: item.distance_data?.floors_climbed || 0,
-            avg_heart_rate: item.heart_rate_data?.summary?.avg_hr_bpm || null,
-            resting_heart_rate: item.heart_rate_data?.summary?.resting_hr_bpm || null,
-            heart_rate_max: item.heart_rate_data?.summary?.max_hr_bpm || null,
-            hrv_avg: item.heart_rate_data?.summary?.avg_hrv_rmssd || null,
-            spo2_avg: item.oxygen_data?.avg_saturation_percentage || null,
-            source: provider.toLowerCase(),
-            updated_at: new Date().toISOString()
-          }, { onConflict: 'profile_id, date' });
-        }
-        
-        await updateConnectionSync(profileId, provider.toLowerCase());
-        break;
-
-      case 'sleep':
-        if (!data || !Array.isArray(data)) break;
-
-        for (const item of data) {
-          const dateStr = item.metadata?.start_time?.split('T')[0];
-          if (!dateStr) continue;
-
-          const durationMins = item.sleep_durations_data?.asleep?.duration_asleep_state_seconds 
-            ? Math.floor(item.sleep_durations_data.asleep.duration_asleep_state_seconds / 60) 
-            : 0;
-
-          await supabase.from('sleep_sessions').insert({
-            profile_id: profileId,
-            date: dateStr,
-            start_time: item.metadata?.start_time,
-            end_time: item.metadata?.end_time,
-            duration_minutes: durationMins,
-            deep_minutes: Math.floor((item.sleep_durations_data?.sleep_stages?.deep_sleep_duration_seconds || 0) / 60),
-            light_minutes: Math.floor((item.sleep_durations_data?.sleep_stages?.light_sleep_duration_seconds || 0) / 60),
-            rem_minutes: Math.floor((item.sleep_durations_data?.sleep_stages?.rem_sleep_duration_seconds || 0) / 60),
-            awake_minutes: Math.floor((item.sleep_durations_data?.awake?.duration_awake_state_seconds || 0) / 60),
-            sleep_score: item.readiness_data?.readiness || item.sleep_durations_data?.sleep_efficiency ? Math.floor(item.sleep_durations_data.sleep_efficiency * 100) : null,
-            source: provider.toLowerCase(),
-          });
-        }
-
-        await updateConnectionSync(profileId, provider.toLowerCase());
-        break;
-
-      case 'activity':
-        if (!data || !Array.isArray(data)) break;
-
-        for (const item of data) {
-          const dateStr = item.metadata?.start_time?.split('T')[0];
-          if (!dateStr) continue;
-
-          let activityType = 'other';
-          const tType = item.metadata?.type?.toString().toLowerCase() || '';
-          if (tType.includes('run')) activityType = 'running';
-          else if (tType.includes('cycl') || tType.includes('bike')) activityType = 'cycling';
-          else if (tType.includes('swim')) activityType = 'swimming';
-          else if (tType.includes('weight') || tType.includes('strength')) activityType = 'strength';
-          else if (tType.includes('yoga')) activityType = 'yoga';
-          else if (tType.includes('walk')) activityType = 'walking';
-          else if (tType.includes('hik')) activityType = 'hiking';
-
-          await supabase.from('workout_sessions').insert({
-            profile_id: profileId,
-            date: dateStr,
-            activity_type: activityType,
-            duration_minutes: Math.floor((item.active_durations_data?.activity_seconds || 0) / 60),
-            calories: item.calories_data?.net_activity_calories || 0,
-            avg_heart_rate: item.heart_rate_data?.summary?.avg_hr_bpm || null,
-            max_heart_rate: item.heart_rate_data?.summary?.max_hr_bpm || null,
-            distance_meters: item.distance_data?.distance_meters || null,
-            source: provider.toLowerCase(),
-          });
-        }
-        break;
-
-      case 'body':
-        if (!data || !Array.isArray(data)) break;
-
-        for (const item of data) {
-          const dateStr = item.metadata?.start_time?.split('T')[0];
-          if (!dateStr) continue;
-
-          await supabase.from('body_metrics').upsert({
-            profile_id: profileId,
-            date: dateStr,
-            weight_kg: item.measurements_data?.weight_kg || null,
-            body_fat_pct: item.measurements_data?.body_fat_percentage || null,
-            bmi: item.measurements_data?.bmi || null,
-            muscle_mass_kg: item.measurements_data?.muscle_mass_kg || null,
-            source: provider.toLowerCase(),
-            updated_at: new Date().toISOString()
-          }, { onConflict: 'profile_id, date' });
-        }
-        break;
-
-      default:
-        console.log(`[TERRA WEBHOOK] Unhandled event type: ${type}`);
+      if (profile) {
+        await supabaseAdmin
+          .from('patient_profiles')
+          .update({ xp: profile.xp + xpToAward })
+          .eq('id', profileId);
+      }
     }
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    console.error('Terra Webhook Error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-}
 
-async function updateConnectionSync(profileId: string, provider: string) {
-  try {
-    await supabase
-      .from('device_connections')
-      .update({ last_synced_at: new Date().toISOString() })
-      .match({ profile_id: profileId, provider: provider });
-  } catch (err) {
-    console.error('Failed to update connection sync time:', err);
+  } catch (err: any) {
+    console.error('Webhook error:', err);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

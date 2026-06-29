@@ -569,7 +569,7 @@ export default function MedicationsPage() {
                     <label className="text-xs font-medium text-muted-foreground block">Medicine Name</label>
                     <Select
                       value={newMed.name}
-                      onValueChange={val => setNewMed({...newMed, name: val})}
+                      onValueChange={val => setNewMed({...newMed, name: val || ''})}
                     >
                       <SelectTrigger className="h-9">
                         <SelectValue placeholder="Select medicine" />
@@ -594,7 +594,7 @@ export default function MedicationsPage() {
                     <label className="text-xs font-medium text-muted-foreground block">Dosage</label>
                     <Select
                       value={newMed.dosage}
-                      onValueChange={val => setNewMed({...newMed, dosage: val})}
+                      onValueChange={val => setNewMed({...newMed, dosage: val || ''})}
                     >
                       <SelectTrigger className="h-9">
                         <SelectValue placeholder="Select dosage" />
@@ -618,7 +618,7 @@ export default function MedicationsPage() {
                     <label className="text-xs font-medium text-muted-foreground block">Purpose</label>
                     <Select
                       value={newMed.purpose}
-                      onValueChange={val => setNewMed({...newMed, purpose: val})}
+                      onValueChange={val => setNewMed({...newMed, purpose: val || ''})}
                     >
                       <SelectTrigger className="h-9">
                         <SelectValue placeholder="Select purpose" />
@@ -642,7 +642,7 @@ export default function MedicationsPage() {
                     <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Frequency</label>
                     <Select
                       value={newMed.frequency}
-                      onValueChange={val => setNewMed({...newMed, frequency: val})}
+                      onValueChange={val => setNewMed({...newMed, frequency: val || ''})}
                     >
                       <SelectTrigger className="h-9">
                         <SelectValue placeholder="Select frequency" />

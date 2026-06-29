@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Package, CheckCircle, Clock, AlertCircle, Inbox, FileText, Bell, Star } from 'lucide-react';
+import { Loader2, Package, CheckCircle, Clock, AlertCircle, Inbox, FileText, Bell, Star, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 
@@ -113,6 +113,12 @@ export default function PharmacyOrdersPage() {
         } else if (newStatus === 'completed') {
           title = 'Prescription Collected';
           body = `${patientName}'s prescription has been marked as collected.`;
+        } else if (newStatus === 'out_for_delivery') {
+          title = 'Prescription Out for Delivery';
+          body = `${patientName}'s prescription is out for delivery!`;
+        } else if (newStatus === 'delivered') {
+          title = 'Prescription Delivered';
+          body = `${patientName}'s prescription has been delivered.`;
         }
         
         fetch('/api/push/send', {
@@ -188,6 +194,8 @@ export default function PharmacyOrdersPage() {
             <div className={`absolute top-0 inset-x-0 h-1 bg-gradient-to-r 
               ${order.status === 'processing' ? 'from-amber-400 to-amber-600' : 
                 order.status === 'ready_for_pickup' ? 'from-emerald-400 to-emerald-600' : 
+                order.status === 'out_for_delivery' ? 'from-purple-400 to-purple-600' :
+                order.status === 'delivered' ? 'from-blue-400 to-blue-600' :
                 order.status === 'completed' ? 'from-blue-400 to-blue-600' :
                 'from-slate-400 to-slate-600'}`} 
             />
@@ -204,7 +212,8 @@ export default function PharmacyOrdersPage() {
                 </div>
                 <Badge variant={
                   order.status === 'processing' ? 'default' : 
-                  order.status === 'ready_for_pickup' ? 'secondary' : 'outline'
+                  order.status === 'ready_for_pickup' ? 'secondary' : 
+                  order.status === 'out_for_delivery' ? 'default' : 'outline'
                 }>
                   {order.status.replace(/_/g, ' ').toUpperCase()}
                 </Badge>
@@ -237,23 +246,32 @@ export default function PharmacyOrdersPage() {
               )}
               
               {order.status === 'processing' && (
-                <>
+                <div className="flex flex-col w-full gap-2">
                   <Button 
                     size="sm" 
                     variant="outline"
-                    className="flex-1"
+                    className="w-full"
                     onClick={() => handleUpdateBilling(order.id)}
                   >
                     Set Bill
                   </Button>
-                  <Button 
-                    size="sm" 
-                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white"
-                    onClick={() => handleUpdateStatus(order.id, 'ready_for_pickup', order.patient_profiles?.family_id, order.patient_profiles?.first_name)}
-                  >
-                    <Package className="w-4 h-4 mr-2" /> Mark Ready
-                  </Button>
-                </>
+                  <div className="flex gap-2">
+                    <Button 
+                      size="sm" 
+                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                      onClick={() => handleUpdateStatus(order.id, 'ready_for_pickup', order.patient_profiles?.family_id, order.patient_profiles?.first_name)}
+                    >
+                      <Package className="w-4 h-4 mr-2" /> Mark Ready
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      className="flex-1 bg-purple-600 hover:bg-purple-700 text-white"
+                      onClick={() => handleUpdateStatus(order.id, 'out_for_delivery', order.patient_profiles?.family_id, order.patient_profiles?.first_name)}
+                    >
+                      <Truck className="w-4 h-4 mr-2" /> Out for Delivery
+                    </Button>
+                  </div>
+                </div>
               )}
 
               {order.status === 'ready_for_pickup' && (
@@ -263,6 +281,16 @@ export default function PharmacyOrdersPage() {
                   onClick={() => handleUpdateStatus(order.id, 'completed', order.patient_profiles?.family_id, order.patient_profiles?.first_name)}
                 >
                   <CheckCircle className="w-4 h-4 mr-2" /> Confirm Collected
+                </Button>
+              )}
+
+              {order.status === 'out_for_delivery' && (
+                <Button 
+                  size="sm" 
+                  className="w-full"
+                  onClick={() => handleUpdateStatus(order.id, 'delivered', order.patient_profiles?.family_id, order.patient_profiles?.first_name)}
+                >
+                  <CheckCircle className="w-4 h-4 mr-2" /> Mark Delivered
                 </Button>
               )}
             </CardFooter>

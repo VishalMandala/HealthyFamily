@@ -86,6 +86,8 @@ export default function ProfilesPage() {
       surgeries: [],
       medicalHistory: [],
       emergencyContacts: [],
+      level: 1,
+      xp: 0
     });
 
     setNewProfile({ firstName: '', lastName: '', middleName: '', dateOfBirth: '', gender: 'other', bloodGroup: 'O+', phone: '', email: '' });

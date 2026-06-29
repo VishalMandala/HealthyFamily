@@ -52,7 +52,7 @@ export default function AppointmentsPage() {
     
     // Format dates: YYYYMMDDTHHmmssZ
     const startDate = new Date(apt.dateTime);
-    const duration = apt.durationMinutes || 30; // Default to 30 mins if not provided
+    const duration = apt.endTime ? (new Date(apt.endTime).getTime() - new Date(apt.dateTime).getTime()) / 60000 : 30; // Default to 30 mins if not provided
     const endDate = new Date(startDate.getTime() + duration * 60 * 1000);
     
     const formatDate = (date: Date) => date.toISOString().replace(/-|:|\.\d\d\d/g, '');
@@ -236,7 +236,7 @@ export default function AppointmentsPage() {
                                   title: apt.title,
                                   description: apt.notes || 'Scheduled via HealthyFamily',
                                   startTime: new Date(apt.dateTime).toISOString(),
-                                  endTime: new Date(new Date(apt.dateTime).getTime() + (apt.durationMinutes || 30) * 60000).toISOString(),
+                                  endTime: apt.endTime ? new Date(apt.endTime).toISOString() : new Date(new Date(apt.dateTime).getTime() + 30 * 60000).toISOString(),
                                   location: apt.hospital || apt.type,
                                 })}
                                 className="flex items-center gap-1.5 text-[10px] font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-md"

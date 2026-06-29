@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useChat } from 'ai/react';
+import { useChat } from '@ai-sdk/react';
 import { Activity, Send, Loader2, AlertTriangle, User, Stethoscope, ArrowRight } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -19,10 +19,10 @@ export function SymptomChecker() {
   
   const profileContext = React.useMemo(() => {
     if (!profiles || profiles.length === 0) return 'No family profiles found.';
-    return profiles.map(p => `Name: ${p.first_name}, Age: ${p.age}, Gender: ${p.gender}, Allergies: ${p.allergies?.join(', ')}, Chronic Conditions: ${p.chronic_conditions?.join(', ')}`).join('\n');
+    return profiles.map(p => `Name: ${p.firstName}, DOB: ${p.dateOfBirth}, Gender: ${p.gender}, Allergies: ${p.allergies?.map(a => a.name).join(', ')}, Chronic Conditions: ${p.conditions?.map(c => c.name).join(', ')}`).join('\n');
   }, [profiles]);
 
-  const { messages, input, handleInputChange, handleSubmit, isLoading, error } = useChat({
+  const { messages, input, handleInputChange, handleSubmit, isLoading, error } = (useChat as any)({
     api: '/api/intelligence/symptoms',
     body: {
       data: {
@@ -75,9 +75,9 @@ export function SymptomChecker() {
       <CardContent className="flex-1 p-0 overflow-hidden relative">
         <ScrollArea className="h-full p-4" ref={scrollRef}>
           <div className="space-y-6 pb-4">
-            {messages.map((message) => {
+            {messages.map((message: any) => {
               // Hide the triage tag from the user
-              const displayContent = message.content.replace(/\[TRIAGE:.*?\]/g, '').trim();
+              const displayContent = message.content?.replace(/\[TRIAGE:.*?\]/g, '').trim() || '';
 
               return (
                 <div
@@ -107,9 +107,11 @@ export function SymptomChecker() {
                     {message.role === 'user' ? (
                       message.content
                     ) : (
-                      <ReactMarkdown className="break-words">
-                        {displayContent}
-                      </ReactMarkdown>
+                      <div className="break-words">
+                        <ReactMarkdown>
+                          {displayContent}
+                        </ReactMarkdown>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -143,19 +145,19 @@ export function SymptomChecker() {
               <div className="flex flex-col items-center mt-6 p-4 rounded-xl border bg-muted/30 max-w-sm mx-auto animate-in fade-in slide-in-from-bottom-4">
                 <h4 className="font-semibold mb-2">Recommendation: {triageCategory}</h4>
                 {triageCategory === 'EMERGENCY' && (
-                  <Button variant="destructive" className="w-full gap-2" asChild>
-                    <a href="tel:911">Call Emergency Services <AlertTriangle className="w-4 h-4" /></a>
-                  </Button>
+                  <a href="tel:911" className={`${buttonVariants({ variant: 'destructive' })} w-full gap-2`}>
+                    Call Emergency Services <AlertTriangle className="w-4 h-4" />
+                  </a>
                 )}
                 {(triageCategory === 'GENERAL PHYSICIAN' || triageCategory === 'SPECIALIST') && (
-                  <Button className="w-full gap-2" asChild>
-                    <Link href="/dashboard/find-doctors">Book Appointment <ArrowRight className="w-4 h-4" /></Link>
-                  </Button>
+                  <Link href="/dashboard/find-doctors" className={`${buttonVariants()} w-full gap-2`}>
+                    Book Appointment <ArrowRight className="w-4 h-4" />
+                  </Link>
                 )}
                 {triageCategory === 'HOME CARE' && (
-                  <Button variant="outline" className="w-full gap-2" asChild>
-                    <Link href="/dashboard/pharmacy">Order Over-the-Counter Meds <ArrowRight className="w-4 h-4" /></Link>
-                  </Button>
+                  <Link href="/dashboard/pharmacy" className={`${buttonVariants({ variant: 'outline' })} w-full gap-2`}>
+                    Order Over-the-Counter Meds <ArrowRight className="w-4 h-4" />
+                  </Link>
                 )}
               </div>
             )}
@@ -175,7 +177,7 @@ export function SymptomChecker() {
           <Button 
             type="submit" 
             size="icon" 
-            disabled={isLoading || !input.trim()}
+            disabled={isLoading || !input?.trim()}
             className="shrink-0"
           >
             {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}

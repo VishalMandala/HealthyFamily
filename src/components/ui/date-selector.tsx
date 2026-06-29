@@ -58,7 +58,7 @@ export function DateSelector({ value, onChange, yearsPast = 120, yearsFuture = 1
 
   return (
     <div className="flex gap-1.5 w-full">
-      <Select value={currentMonthVal} onValueChange={(v) => handleChange('month', v)}>
+      <Select value={currentMonthVal} onValueChange={(v) => handleChange('month', v || '')}>
         <SelectTrigger className="h-9 flex-1 px-2 text-sm">
           <SelectValue placeholder="MM" />
         </SelectTrigger>
@@ -69,7 +69,7 @@ export function DateSelector({ value, onChange, yearsPast = 120, yearsFuture = 1
         </SelectContent>
       </Select>
 
-      <Select value={currentDayVal} onValueChange={(v) => handleChange('day', v)}>
+      <Select value={currentDayVal} onValueChange={(v) => handleChange('day', v || '')}>
         <SelectTrigger className="h-9 flex-1 px-2 text-sm">
           <SelectValue placeholder="DD" />
         </SelectTrigger>
@@ -80,7 +80,7 @@ export function DateSelector({ value, onChange, yearsPast = 120, yearsFuture = 1
         </SelectContent>
       </Select>
 
-      <Select value={currentYearVal} onValueChange={(v) => handleChange('year', v)}>
+      <Select value={currentYearVal} onValueChange={(v) => handleChange('year', v || '')}>
         <SelectTrigger className="h-9 flex-1 px-2 text-sm">
           <SelectValue placeholder="YYYY" />
         </SelectTrigger>

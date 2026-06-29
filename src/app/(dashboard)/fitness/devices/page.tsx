@@ -1,267 +1,194 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { ArrowLeft, Info, Wifi, Shield, Activity } from 'lucide-react';
-import Link from 'next/link';
-import { useProfileStore } from '@/lib/store';
-import { useFitnessStore } from '@/lib/store/index';
-import { DeviceCard } from '@/components/fitness/DeviceCard';
-import { OAuthModal } from '@/components/fitness/OAuthModal';
-import type { FitnessProvider } from '@/lib/types';
-import { formatProfileName } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
+import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Activity, Watch, Loader2, Link2, Unlink } from 'lucide-react';
 import { toast } from 'sonner';
 
-const PROVIDERS: { id: FitnessProvider; name: string; category: string }[] = [
-  { id: 'apple_health', name: 'Apple Health', category: 'Smartwatch' },
-  { id: 'google_fit', name: 'Google Fit', category: 'Platform' },
-  { id: 'whoop', name: 'Whoop', category: 'Recovery' },
-  { id: 'garmin', name: 'Garmin Connect', category: 'GPS Sports' },
-  { id: 'fitbit', name: 'Fitbit', category: 'Smartwatch' },
-  { id: 'oura', name: 'Oura Ring', category: 'Sleep & Recovery' },
+type DeviceConnection = {
+  id: string;
+  provider: string;
+  status: string;
+  last_synced_at: string;
+};
+
+const PROVIDERS = [
+  { id: 'apple_health', name: 'Apple Health', icon: '🍎' },
+  { id: 'google_fit', name: 'Google Fit', icon: '🤖' },
+  { id: 'whoop', name: 'Whoop', icon: '⚫' },
+  { id: 'garmin', name: 'Garmin', icon: '⌚' }
 ];
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.08 } }
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 20 },
-  show: { opacity: 1, y: 0, transition: { type: 'spring' as const, stiffness: 300, damping: 24 } }
-};
-
-export default function FitnessDevices() {
-  const { profiles } = useProfileStore();
-
-  const displayProfiles = profiles.length > 0 ? profiles : [
-    { id: 'p1', firstName: 'Demo', lastName: 'Profile 1' } as any,
-  ];
-
-  const [activeProfileId, setActiveProfileId] = useState<string | undefined>(undefined);
-  const currentProfileId = activeProfileId || displayProfiles[0]?.id;
-  
-  const { getConnections, connectDevice, disconnectDevice } = useFitnessStore();
-
-  // Prevent hydration mismatch from persisted Zustand store
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); }, []);
-
-  // OAuth modal state
-  const [oauthProvider, setOauthProvider] = useState<string | null>(null);
-
-  // Also track real Supabase connections
-  const [dbConnections, setDbConnections] = useState<any[]>([]);
+export default function DeviceConnectionsPage() {
   const supabase = createClient();
+  const [connections, setConnections] = useState<DeviceConnection[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [profileId, setProfileId] = useState<string | null>(null);
+  const [isProcessing, setIsProcessing] = useState<string | null>(null);
 
   useEffect(() => {
-    if (currentProfileId) {
-      fetchDbConnections();
-    }
-  }, [currentProfileId]);
+    fetchConnections();
+  }, [supabase]);
 
-  const fetchDbConnections = async () => {
-    if (!currentProfileId) return;
-    const { data } = await supabase
-      .from('device_connections')
-      .select('*')
-      .eq('profile_id', currentProfileId);
-    setDbConnections(data || []);
-  };
-  
-  if (!mounted || !currentProfileId) {
-    return <div className="animate-pulse space-y-6 max-w-4xl mx-auto"><div className="h-10 bg-muted rounded-xl" /><div className="h-48 bg-muted rounded-xl" /><div className="grid sm:grid-cols-2 gap-4"><div className="h-32 bg-muted rounded-xl" /><div className="h-32 bg-muted rounded-xl" /><div className="h-32 bg-muted rounded-xl" /><div className="h-32 bg-muted rounded-xl" /></div></div>;
+  async function fetchConnections() {
+    setLoading(true);
+    const { data: userData } = await supabase.auth.getUser();
+    if (!userData?.user) return;
+
+    // Assuming we manage devices for the primary family member for now
+    const { data: familyMember } = await supabase
+      .from('family_members')
+      .select('family_id')
+      .eq('user_id', userData.user.id)
+      .single();
+
+    if (familyMember?.family_id) {
+      const { data: profile } = await supabase
+        .from('patient_profiles')
+        .select('id')
+        .eq('family_id', familyMember.family_id)
+        .limit(1)
+        .single();
+        
+      if (profile) {
+        setProfileId(profile.id);
+        const { data } = await supabase
+          .from('device_connections')
+          .select('*')
+          .eq('profile_id', profile.id)
+          .eq('status', 'active');
+          
+        if (data) setConnections(data);
+      }
+    }
+    setLoading(false);
   }
 
-  const storeConnections = getConnections(currentProfileId);
+  const handleConnect = async (providerId: string) => {
+    if (!profileId) return;
+    setIsProcessing(providerId);
 
-  // Merge: prefer DB connections, fall back to store
-  const mergedStatuses = PROVIDERS.map(p => {
-    const dbConn = dbConnections.find(c => c.provider === p.id);
-    const storeConn = storeConnections.find(c => c.provider === p.id);
-    
-    if (dbConn && dbConn.status === 'active') {
-      return { ...p, status: 'active' as const, lastSyncedAt: dbConn.last_synced_at };
-    }
-    if (storeConn && storeConn.status === 'active') {
-      return { ...p, status: 'active' as const, lastSyncedAt: storeConn.lastSyncedAt };
-    }
-    return { ...p, status: 'disconnected' as const, lastSyncedAt: undefined };
-  });
+    // MOCK: Simulate OAuth Connection Delay
+    await new Promise(res => setTimeout(res, 1500));
 
-  const connectedCount = mergedStatuses.filter(p => p.status === 'active').length;
-
-  const handleConnect = (provider: FitnessProvider) => {
-    setOauthProvider(provider);
-  };
-
-  const handleOAuthAuthorize = async () => {
-    if (!oauthProvider || !currentProfileId) return;
-
-    // 1. Save connection to Supabase via API
-    try {
-      const res = await fetch('/api/wearables/connect', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profileId: currentProfileId, provider: oauthProvider })
-      });
-      if (!res.ok) throw new Error('Failed to connect');
-      
-      const data = await res.json();
-      
-      // If we got a real Terra URL, redirect immediately
-      if (data.url) {
-        return { redirectUrl: data.url };
-      }
-    } catch {
-      // Fallback: save in local store only
-    }
-
-    // 2. Update local store
-    connectDevice(currentProfileId, oauthProvider as FitnessProvider);
-
-    // 3. Trigger mock data sync
-    try {
-      const syncRes = await fetch('/api/wearables/sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profileId: currentProfileId, provider: oauthProvider })
-      });
-      if (syncRes.ok) {
-        toast.success('30 days of health data synced!');
-      }
-    } catch {
-      // Silent fallback
-    }
-
-    // 4. Refresh DB connections
-    await fetchDbConnections();
-  };
-
-  const handleDisconnect = async (provider: FitnessProvider) => {
-    disconnectDevice(currentProfileId, provider);
-    
-    // Also disconnect in DB
-    await supabase
+    const { error } = await supabase
       .from('device_connections')
-      .update({ status: 'disconnected' })
-      .eq('profile_id', currentProfileId)
-      .eq('provider', provider);
+      .upsert({
+        profile_id: profileId,
+        provider: providerId,
+        provider_user_id: `mock_user_${Math.random().toString(36).substring(7)}`,
+        status: 'active',
+      }, { onConflict: 'profile_id, provider' });
 
-    await fetchDbConnections();
-    toast.info(`Disconnected from ${provider.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}`);
+    if (error) {
+      toast.error('Failed to connect device');
+    } else {
+      toast.success('Device connected successfully!');
+      fetchConnections();
+    }
+    setIsProcessing(null);
   };
+
+  const handleDisconnect = async (id: string, providerId: string) => {
+    setIsProcessing(providerId);
+    
+    // MOCK: Simulate API Call
+    await new Promise(res => setTimeout(res, 800));
+
+    const { error } = await supabase
+      .from('device_connections')
+      .delete()
+      .eq('id', id);
+
+    if (error) {
+      toast.error('Failed to disconnect device');
+    } else {
+      toast.success('Device disconnected');
+      fetchConnections();
+    }
+    setIsProcessing(null);
+  };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
-    <>
-      <motion.div
-        variants={containerVariants}
-        initial="hidden"
-        animate="show"
-        className="space-y-8 max-w-4xl mx-auto"
-      >
-        {/* Header */}
-        <motion.div variants={itemVariants} className="flex items-center gap-4">
-          <Link href="/fitness" className="p-2 hover:bg-muted rounded-full transition-colors">
-            <ArrowLeft className="w-5 h-5 text-muted-foreground" />
-          </Link>
-          <div className="flex-1">
-            <h1 className="text-2xl font-bold text-foreground tracking-tight">Wearables Integration Hub</h1>
-            <p className="text-sm text-muted-foreground">Connect your devices and sync health data automatically.</p>
-          </div>
-        </motion.div>
+    <div className="space-y-6 max-w-4xl mx-auto animate-in fade-in duration-500">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
+          <Watch className="w-8 h-8 text-primary" />
+          Wearable Devices
+        </h1>
+        <p className="text-muted-foreground mt-1 text-sm sm:text-base">
+          Connect your fitness trackers to automatically sync steps, heart rate, and sleep data. Earn XP for staying active!
+        </p>
+      </div>
 
-        {/* Profile Selector */}
-        <motion.div variants={itemVariants} className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
-          {displayProfiles.map((profile) => (
-            <button
-              key={profile.id}
-              onClick={() => setActiveProfileId(profile.id)}
-              className={`px-4 py-2 rounded-full text-sm font-semibold transition-all flex-shrink-0 ${
-                currentProfileId === profile.id
-                  ? 'bg-foreground text-background shadow-md'
-                  : 'bg-card border text-muted-foreground hover:bg-muted'
-              }`}
-            >
-              {formatProfileName(profile)}
-            </button>
-          ))}
-        </motion.div>
+      <div className="grid gap-6 md:grid-cols-2">
+        {PROVIDERS.map((provider) => {
+          const connection = connections.find(c => c.provider === provider.id);
+          const isConnected = !!connection;
 
-        {/* Stats Bar */}
-        <motion.div variants={itemVariants} className="grid grid-cols-3 gap-4">
-          <div className="bg-card border rounded-xl p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-emerald-500/10 flex items-center justify-center">
-              <Wifi className="w-5 h-5 text-emerald-500" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-foreground">{connectedCount}</p>
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">Connected</p>
-            </div>
-          </div>
-          <div className="bg-card border rounded-xl p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
-              <Activity className="w-5 h-5 text-blue-500" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-foreground">{PROVIDERS.length}</p>
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">Available</p>
-            </div>
-          </div>
-          <div className="bg-card border rounded-xl p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-violet-500/10 flex items-center justify-center">
-              <Shield className="w-5 h-5 text-violet-500" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-foreground">E2E</p>
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">Encrypted</p>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Info Banner */}
-        <motion.div variants={itemVariants}>
-          <div className="bg-primary/5 border border-primary/10 rounded-xl p-4 flex items-start gap-3">
-            <Info className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <h4 className="text-sm font-bold text-primary">Unified Health Sync via Terra API</h4>
-              <p className="text-sm text-muted-foreground">
-                We use a secure, HIPAA-compliant aggregator to connect with your wearables. Your health data is encrypted end-to-end and synced automatically in the background. No data is ever shared with third parties.
-              </p>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Devices Grid */}
-        <motion.div variants={itemVariants} className="grid sm:grid-cols-2 gap-4">
-          {mergedStatuses.map((provider, i) => (
-            <motion.div
-              key={provider.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.06, type: 'spring', stiffness: 300, damping: 24 }}
-            >
-              <DeviceCard
-                provider={provider.id}
-                name={provider.name}
-                status={provider.status}
-                lastSyncedAt={provider.lastSyncedAt}
-                onConnect={() => handleConnect(provider.id)}
-                onDisconnect={() => handleDisconnect(provider.id)}
-              />
-            </motion.div>
-          ))}
-        </motion.div>
-      </motion.div>
-
-      {/* OAuth Modal */}
-      <OAuthModal
-        provider={oauthProvider || 'apple_health'}
-        isOpen={!!oauthProvider}
-        onClose={() => setOauthProvider(null)}
-        onAuthorize={handleOAuthAuthorize}
-      />
-    </>
+          return (
+            <Card key={provider.id} className={`overflow-hidden transition-all ${isConnected ? 'border-primary/50 shadow-sm' : ''}`}>
+              <CardHeader className="pb-4 border-b bg-muted/20">
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center gap-3">
+                    <span className="text-2xl">{provider.icon}</span>
+                    <CardTitle className="text-lg">{provider.name}</CardTitle>
+                  </div>
+                  {isConnected && (
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full">
+                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      Connected
+                    </div>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent className="pt-4 pb-2">
+                <CardDescription>
+                  Sync your daily activity and sleep metrics directly from {provider.name}.
+                </CardDescription>
+                {isConnected && connection.last_synced_at && (
+                  <div className="text-xs text-muted-foreground mt-3 flex items-center gap-1">
+                    <Activity className="w-3.5 h-3.5" />
+                    Last synced: {new Date(connection.last_synced_at).toLocaleString()}
+                  </div>
+                )}
+              </CardContent>
+              <CardFooter className="bg-muted/10 pt-4">
+                {isConnected ? (
+                  <Button 
+                    variant="outline" 
+                    className="w-full text-destructive hover:text-destructive hover:bg-destructive/5"
+                    onClick={() => handleDisconnect(connection.id, provider.id)}
+                    disabled={isProcessing === provider.id}
+                  >
+                    {isProcessing === provider.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Unlink className="w-4 h-4 mr-2" />}
+                    Disconnect
+                  </Button>
+                ) : (
+                  <Button 
+                    className="w-full"
+                    onClick={() => handleConnect(provider.id)}
+                    disabled={isProcessing === provider.id}
+                  >
+                    {isProcessing === provider.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4 mr-2" />}
+                    Connect Device
+                  </Button>
+                )}
+              </CardFooter>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
   );
 }

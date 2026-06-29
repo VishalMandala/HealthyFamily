@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
+import { encryptText } from '@/lib/encryption';
 
 async function getAuthPatient() {
   const supabase = await createClient();
@@ -75,7 +76,7 @@ export async function forwardToPharmacy(data: {
       `${m.name} - ${m.dosage} - ${m.frequency}`
     ).join('\n');
 
-    const doctorName = visit.doctors ? visit.doctors.name : 'Doctor';
+    const doctorName = visit.doctors ? (Array.isArray(visit.doctors) ? visit.doctors[0]?.name : (visit.doctors as any).name) || 'Doctor' : 'Doctor';
 
     // 4. Create the pharmacy order
     const { error: orderError } = await supabase.from('pharmacy_orders').insert({
@@ -84,7 +85,7 @@ export async function forwardToPharmacy(data: {
       pharmacy_id: data.pharmacyId,
       visit_id: visit.id,
       status: 'sent_to_pharmacy',
-      pharmacist_notes: `Prescription from Dr. ${doctorName}\nDiagnosis: ${visit.diagnosis || visit.reason || 'N/A'}\n\nMedicines:\n${medsText}`
+      pharmacist_notes: encryptText(`Prescription from Dr. ${doctorName}\nDiagnosis: ${visit.diagnosis || visit.reason || 'N/A'}\n\nMedicines:\n${medsText}`)
     });
 
     if (orderError) throw orderError;

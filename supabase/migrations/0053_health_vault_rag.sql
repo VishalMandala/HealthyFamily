@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS public.health_document_embeddings (
 -- 4. Enable RLS on health_document_embeddings
 ALTER TABLE public.health_document_embeddings ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can access family document embeddings" ON public.health_document_embeddings;
 CREATE POLICY "Users can access family document embeddings" ON public.health_document_embeddings 
   FOR ALL USING (
     EXISTS (

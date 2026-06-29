@@ -223,7 +223,7 @@ export default function DoctorDirectoryPage() {
             </CardContent>
           </Card>
         )
-      ) : (
+      ) : activeTab === 'all' ? (
         // All Verified Doctors Tab
         allDoctors.length > 0 ? (
           <div className="grid gap-6">

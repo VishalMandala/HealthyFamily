@@ -110,6 +110,8 @@ export const mockProfiles: PatientProfile[] = [
     gender: 'male',
     bloodGroup: 'B+',
     avatarUrl: '',
+    xp: 0,
+    level: 1,
     phone: '+91 98765 00001',
     conditions: [
       { id: 'c-1', name: 'Type 2 Diabetes', diagnosedDate: '2015-06-01', status: 'active', notes: 'HbA1c monitored quarterly' },
@@ -141,6 +143,8 @@ export const mockProfiles: PatientProfile[] = [
     gender: 'female',
     bloodGroup: 'O+',
     avatarUrl: '',
+    xp: 0,
+    level: 1,
     phone: '+91 98765 00002',
     conditions: [
       { id: 'c-4', name: 'Hypothyroidism', diagnosedDate: '2012-04-15', status: 'managed', notes: 'TSH checked every 6 months' },
@@ -167,6 +171,8 @@ export const mockProfiles: PatientProfile[] = [
     gender: 'female',
     bloodGroup: 'A+',
     avatarUrl: '',
+    xp: 0,
+    level: 1,
     phone: '+91 98765 43211',
     conditions: [],
     allergies: [
@@ -189,6 +195,8 @@ export const mockProfiles: PatientProfile[] = [
     gender: 'male',
     bloodGroup: 'A+',
     avatarUrl: '',
+    xp: 0,
+    level: 1,
     conditions: [],
     allergies: [],
     surgeries: [],

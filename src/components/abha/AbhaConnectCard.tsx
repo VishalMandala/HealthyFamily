@@ -4,15 +4,16 @@ import React, { useState } from 'react';
 import { Shield, Plus } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { useAuthStore } from '@/lib/store';
+import { useProfileStore } from '@/lib/store';
 import { AbhaOtpModal } from './AbhaOtpModal';
 
 export function AbhaConnectCard() {
-  const { currentProfile } = useAuthStore();
+  const { profiles, selectedProfileId } = useProfileStore();
+  const currentProfile = profiles.find(p => p.id === selectedProfileId) || (profiles.length > 0 ? profiles[0] : null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // If ABHA is linked, show linked state
-  const isLinked = currentProfile?.is_abha_linked;
+  const isLinked = currentProfile?.isAbhaLinked;
 
   return (
     <>
@@ -31,7 +32,7 @@ export function AbhaConnectCard() {
             <div className="flex items-center justify-between p-4 bg-emerald-50/50 rounded-lg border border-emerald-100">
               <div>
                 <p className="text-sm font-medium text-emerald-800">ABHA Linked Successfully</p>
-                <p className="text-xs text-emerald-600 font-mono mt-1">{currentProfile.abha_number}</p>
+                <p className="text-sm text-emerald-600 font-mono mt-1">{currentProfile.abhaNumber}</p>
               </div>
               <Button variant="outline" size="sm" className="text-emerald-700 bg-white" onClick={() => alert('Records are synced automatically.')}>
                 Sync Now

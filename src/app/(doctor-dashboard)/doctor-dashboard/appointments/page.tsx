@@ -149,8 +149,6 @@ function DoctorAppointmentsContent() {
       date: newAppt.date, // The date part isn't strictly needed if we pass datetime, but keeping for compatibility if backend needs it
       time: selectedSlot.split('T')[1].substring(0, 5), // pass time string for legacy compat
       type: newAppt.type,
-      dateTime: selectedSlot, // passing full ISO string if backend uses it
-      durationMinutes: duration,
     });
 
     if (!res.success) {
@@ -438,7 +436,7 @@ function DoctorAppointmentsContent() {
               </div>
               <div className="space-y-2 col-span-1">
                 <Label>Duration</Label>
-                <Select value={duration.toString()} onValueChange={(val) => setDuration(parseInt(val, 10))}>
+                <Select value={duration.toString()} onValueChange={(val) => setDuration(parseInt(val || '30', 10))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="15">15 Minutes</SelectItem>

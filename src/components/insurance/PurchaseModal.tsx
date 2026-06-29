@@ -230,7 +230,7 @@ export function PurchaseModal({ plan, open, onClose }: PurchaseModalProps) {
               <div className="space-y-4">
                 <h4 className="text-sm font-semibold">Plan Information</h4>
                 
-                <Accordion type="single" defaultValue="highlights" className="w-full bg-card border border-border rounded-lg overflow-hidden shadow-sm">
+                <Accordion defaultValue={["highlights"]} className="w-full bg-card border border-border rounded-lg overflow-hidden shadow-sm">
                   <AccordionItem value="highlights" className="border-b border-border">
                     <AccordionTrigger className="px-4 py-3 hover:bg-muted/50 font-medium text-sm">
                       Plan Highlights

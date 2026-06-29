@@ -1,290 +1,218 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { useProfileStore, useMilestoneStore, useGrowthStore } from '@/lib/store';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Separator } from '@/components/ui/separator';
-import { CheckCircle2, Circle, AlertTriangle, Baby, User, Clock, Printer } from 'lucide-react';
-import { GrowthCharts } from '@/components/GrowthCharts';
-import { cn } from '@/lib/utils';
-import { differenceInMonths } from 'date-fns';
-import { PEDIATRIC_MILESTONES, MILESTONE_CATEGORIES } from '@/lib/constants/pediatric-milestones';
+import React, { useState, useEffect } from 'react';
+import { motion, Variants } from 'framer-motion';
+import { Award, Target, Flame, Trophy, Lock, Unlock, Crown, Star, Zap, Activity, Gift } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
+import { getFamilyGamification } from '@/app/actions/gamification';
+import { useProfileStore } from '@/lib/store';
+import { format } from 'date-fns';
 import { toast } from 'sonner';
-import Image from 'next/image';
-import Link from 'next/link';
-import { formatProfileName } from '@/lib/utils';
+
+const containerVariants: Variants = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { staggerChildren: 0.1 } },
+};
+
+const itemVariants: Variants = {
+  hidden: { opacity: 0, y: 20 },
+  show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } },
+};
+
+// Map icon names from DB to Lucide components
+const IconMap: Record<string, React.ElementType> = {
+  'Flame': Flame,
+  'Award': Award,
+  'Sun': Zap,
+  'Star': Star,
+  'TrendingUp': Target,
+  'Zap': Zap,
+  'Crown': Crown,
+  'Heart': Activity,
+  'default': Trophy
+};
 
 export default function MilestonesPage() {
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   const { profiles } = useProfileStore();
-  const { achievements, addAchievement, removeAchievement, initialize: initMilestones, getAchievementsForProfile } = useMilestoneStore();
-  const { initialize: initGrowth } = useGrowthStore();
-  const [mounted, setMounted] = useState(false);
-  const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
+  const currentProfile = profiles[0]; // Active profile
 
   useEffect(() => {
-    setMounted(true);
-    initMilestones();
-    initGrowth();
+    async function load() {
+      try {
+        const res = await getFamilyGamification();
+        setData(res);
+      } catch (e: any) {
+        toast.error('Failed to load gamification data');
+      } finally {
+        setLoading(false);
+      }
+    }
+    load();
   }, []);
 
-  // Filter to children under 6 years
-  const childProfiles = useMemo(() => {
-    return profiles.filter(p => {
-      const ageMonths = differenceInMonths(new Date(), new Date(p.dateOfBirth));
-      return ageMonths >= 0 && ageMonths <= 72; // 0-6 years
-    });
-  }, [profiles]);
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center h-64">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
 
-  useEffect(() => {
-    if (childProfiles.length > 0 && !selectedProfileId) {
-      setSelectedProfileId(childProfiles[0].id);
-    }
-  }, [childProfiles]);
+  // Get current profile data
+  const profileData = data?.profiles?.find((p: any) => p.id === currentProfile?.id);
+  const level = profileData?.level || 1;
+  const xp = profileData?.xp || 0;
+  
+  // XP required for next level (simple formula)
+  let nextLevelXp = 100;
+  if (level === 2) nextLevelXp = 250;
+  if (level === 3) nextLevelXp = 500;
+  if (level === 4) nextLevelXp = 1000;
+  if (level >= 5) nextLevelXp = 2000;
+  
+  // Previous level baseline
+  let baseLevelXp = 0;
+  if (level === 2) baseLevelXp = 100;
+  if (level === 3) baseLevelXp = 250;
+  if (level === 4) baseLevelXp = 500;
+  if (level === 5) baseLevelXp = 1000;
 
-  const selectedProfile = childProfiles.find(p => p.id === selectedProfileId);
-  const ageInMonths = selectedProfile
-    ? differenceInMonths(new Date(), new Date(selectedProfile.dateOfBirth))
-    : 0;
+  const xpProgress = Math.min(100, Math.max(0, ((xp - baseLevelXp) / (nextLevelXp - baseLevelXp)) * 100));
 
-  const profileAchievements = selectedProfileId
-    ? getAchievementsForProfile(selectedProfileId)
-    : [];
-  const achievedKeys = new Set(profileAchievements.map(a => a.milestoneKey));
-
-  const handleToggleMilestone = async (milestoneKey: string) => {
-    if (!selectedProfileId) return;
-    if (achievedKeys.has(milestoneKey)) {
-      const achievement = profileAchievements.find(a => a.milestoneKey === milestoneKey);
-      if (achievement) {
-        await removeAchievement(achievement.id);
-        toast.info('Milestone unmarked.');
-      }
-    } else {
-      await addAchievement({
-        id: `ms-${Date.now()}`,
-        profileId: selectedProfileId,
-        milestoneKey,
-        achievedDate: new Date().toISOString().split('T')[0],
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      });
-      toast.success('Milestone achieved! 🎉');
-    }
-  };
-
-  // Calculate stats
-  const applicableMilestones = PEDIATRIC_MILESTONES.filter(m => m.expectedMonthMax <= ageInMonths + 3);
-  const achievedCount = applicableMilestones.filter(m => achievedKeys.has(m.key)).length;
-  const delayedCount = applicableMilestones.filter(m => !achievedKeys.has(m.key) && m.expectedMonthMax < ageInMonths).length;
-  const onTrackCount = applicableMilestones.filter(m =>
-    !achievedKeys.has(m.key) && m.expectedMonthMin <= ageInMonths && m.expectedMonthMax >= ageInMonths
-  ).length;
-
-  const handleExport = () => {
-    window.print();
-  };
-
-  if (!mounted) return null;
+  // Badges
+  const profileEarnedBadges = data?.earnedBadges?.filter((b: any) => b.profile_id === currentProfile?.id) || [];
+  const earnedBadgeIds = new Set(profileEarnedBadges.map((b: any) => b.badge_id));
+  
+  // Streak
+  const profileStreak = data?.streaks?.find((s: any) => s.profile_id === currentProfile?.id) || { current_streak: 0, longest_streak: 0 };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 pb-20 lg:pb-8 animate-fade-in">
+    <motion.div variants={containerVariants} initial="hidden" animate="show" className="space-y-8 pb-20 max-w-5xl mx-auto">
+      
       {/* Header */}
-      <div className="relative overflow-hidden rounded-3xl bg-muted/20 border border-primary/10 flex flex-col md:flex-row items-center gap-6 p-6 md:p-8 shadow-sm">
-        <div className="w-32 h-32 md:w-40 md:h-40 relative flex-shrink-0">
-          <Image 
-            src="/images/platform/milestones_toddler.png" 
-            alt="Toddler Milestones" 
-            fill 
-            className="object-contain"
-          />
+      <motion.div variants={itemVariants} className="flex items-center gap-4 border-b pb-6">
+        <div className="p-4 bg-primary/10 rounded-2xl">
+          <Trophy className="w-10 h-10 text-primary" />
         </div>
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-foreground flex items-center gap-2">
-            Developmental Milestones
-          </h1>
-          <p className="text-muted-foreground mt-2 max-w-xl">
-            Track your child's growth and developmental milestones from 0-6 years. Early detection of delays can change outcomes.
-          </p>
+          <h1 className="text-3xl font-bold tracking-tight">Milestones & Rewards</h1>
+          <p className="text-muted-foreground mt-1">Track your health journey, earn XP, and unlock badges.</p>
         </div>
-      </div>
+      </motion.div>
 
-      {childProfiles.length === 0 ? (
-        <Card className="card-healthcare">
-          <CardContent className="py-16 text-center">
-            <Baby className="w-14 h-14 text-muted-foreground mx-auto mb-4" />
-            <h3 className="text-xl font-bold mb-2">No Children Under 6 Found</h3>
-            <p className="text-muted-foreground max-w-md mx-auto mb-6">
-              This tracker is designed for children aged 0-6 years. Add a child profile with their date of birth to start tracking developmental milestones.
-            </p>
-            <Link href="/profiles" className={buttonVariants({ variant: "default" })}>
-              Add Child Profile
-            </Link>
+      {/* Level & XP Banner */}
+      <motion.div variants={itemVariants}>
+        <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary/5 via-background to-background relative shadow-lg">
+          <div className="absolute top-0 right-0 p-8 opacity-10">
+            <Crown className="w-32 h-32 text-primary" />
+          </div>
+          <CardContent className="p-8 relative z-10">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+              <div>
+                <p className="text-sm font-medium text-primary uppercase tracking-widest mb-1">Current Standing</p>
+                <div className="flex items-baseline gap-3">
+                  <h2 className="text-5xl font-black text-foreground">Level {level}</h2>
+                  <span className="text-xl font-medium text-muted-foreground">{xp} XP</span>
+                </div>
+                <p className="text-sm text-muted-foreground mt-2">
+                  You need <span className="font-bold text-foreground">{nextLevelXp - xp} more XP</span> to reach Level {level + 1}.
+                </p>
+              </div>
+
+              <div className="w-full md:w-1/2 space-y-3">
+                <div className="flex justify-between text-sm font-medium">
+                  <span className="text-muted-foreground">Level {level}</span>
+                  <span className="text-primary font-bold">Level {level + 1}</span>
+                </div>
+                <div className="h-4 w-full bg-secondary rounded-full overflow-hidden">
+                  <motion.div 
+                    initial={{ width: 0 }}
+                    animate={{ width: `${xpProgress}%` }}
+                    transition={{ duration: 1.5, ease: 'easeOut' }}
+                    className="h-full bg-primary rounded-full relative"
+                  >
+                    <div className="absolute inset-0 bg-white/20 animate-pulse"></div>
+                  </motion.div>
+                </div>
+                <div className="text-right text-xs text-muted-foreground">{xp} / {nextLevelXp} XP</div>
+              </div>
+            </div>
           </CardContent>
         </Card>
-      ) : (
-        <>
-          {/* Profile selector */}
-          <div className="flex flex-col gap-2 mb-4">
-            <span className="text-sm font-medium text-muted-foreground">Tracking milestones for:</span>
-            <div className="flex gap-2 flex-wrap">
-              {childProfiles.map(p => {
-                const months = differenceInMonths(new Date(), new Date(p.dateOfBirth));
-                const years = Math.floor(months / 12);
-                const remMonths = months % 12;
-                return (
-                  <Button
-                    key={p.id}
-                    variant={selectedProfileId === p.id ? 'default' : 'outline'}
-                    size="sm"
-                    className="gap-2 rounded-full px-4"
-                    onClick={() => setSelectedProfileId(p.id)}
-                  >
-                    <User className="w-4 h-4" />
-                    {formatProfileName(p)} <span className="opacity-70 font-normal">({years}y {remMonths}m)</span>
-                  </Button>
-                );
-              })}
-            </div>
-          </div>
+      </motion.div>
 
-          {selectedProfile && (
-            <Tabs defaultValue="milestones" className="space-y-6">
-              <div className="flex items-center justify-between">
-                <TabsList>
-                  <TabsTrigger value="milestones">Milestones</TabsTrigger>
-                  <TabsTrigger value="growth">Growth Charts</TabsTrigger>
-                </TabsList>
-                
-                <Button variant="outline" size="sm" onClick={handleExport} className="gap-2 hidden md:flex print:hidden">
-                  <Printer className="w-4 h-4" /> Export Report
-                </Button>
+      <div className="grid md:grid-cols-3 gap-8">
+        
+        {/* Streaks */}
+        <motion.div variants={itemVariants} className="md:col-span-1 space-y-4">
+          <h3 className="text-lg font-bold flex items-center gap-2">
+            <Flame className="w-5 h-5 text-orange-500" />
+            Adherence Streaks
+          </h3>
+          <Card className="bg-orange-500/5 border-orange-500/20">
+            <CardContent className="p-6 text-center space-y-4">
+              <div className="mx-auto w-20 h-20 bg-orange-500/10 rounded-full flex items-center justify-center">
+                <Flame className={`w-10 h-10 ${profileStreak.current_streak > 0 ? 'text-orange-500 fill-orange-500 animate-pulse' : 'text-orange-300'}`} />
               </div>
-
-              <TabsContent value="milestones" className="space-y-6">
-                {/* Age & Stats */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 print:grid-cols-4">
-                <Card className="bg-primary/5 border-primary/20">
-                  <CardContent className="p-3 text-center">
-                    <p className="text-2xl font-bold text-primary">{ageInMonths}</p>
-                    <p className="text-xs text-muted-foreground">Months Old</p>
-                  </CardContent>
-                </Card>
-                <Card className="bg-green-500/5 border-green-500/20">
-                  <CardContent className="p-3 text-center">
-                    <p className="text-2xl font-bold text-green-600">{achievedCount}</p>
-                    <p className="text-xs text-muted-foreground">Achieved</p>
-                  </CardContent>
-                </Card>
-                <Card className="bg-amber-500/5 border-amber-500/20">
-                  <CardContent className="p-3 text-center">
-                    <p className="text-2xl font-bold text-amber-600">{onTrackCount}</p>
-                    <p className="text-xs text-muted-foreground">Expected Now</p>
-                  </CardContent>
-                </Card>
-                <Card className={cn("border", delayedCount > 0 ? "bg-red-500/5 border-red-500/20" : "bg-muted/50")}>
-                  <CardContent className="p-3 text-center">
-                    <p className={cn("text-2xl font-bold", delayedCount > 0 ? "text-red-600" : "text-muted-foreground")}>{delayedCount}</p>
-                    <p className="text-xs text-muted-foreground">May Need Attention</p>
-                  </CardContent>
-                </Card>
+              <div>
+                <div className="text-4xl font-black text-foreground">{profileStreak.current_streak}</div>
+                <div className="text-sm text-muted-foreground font-medium uppercase tracking-wider mt-1">Day Streak</div>
               </div>
+              <div className="pt-4 border-t border-orange-500/10 flex justify-between text-sm">
+                <span className="text-muted-foreground">Longest Streak</span>
+                <span className="font-bold">{profileStreak.longest_streak} Days</span>
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card className="bg-primary/5 border-primary/20 mt-4">
+             <CardContent className="p-4 flex items-start gap-3">
+               <Gift className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+               <p className="text-sm text-muted-foreground">
+                 Log your medications daily and upload lab reports to earn XP faster!
+               </p>
+             </CardContent>
+          </Card>
+        </motion.div>
 
-              {/* Milestones by Category */}
-              {MILESTONE_CATEGORIES.map(cat => {
-                const catMilestones = PEDIATRIC_MILESTONES
-                  .filter(m => m.category === cat.value)
-                  .filter(m => m.expectedMonthMin <= ageInMonths + 6); // Show milestones up to 6 months ahead
-
-                if (catMilestones.length === 0) return null;
-
-                return (
-                  <div key={cat.value} className="space-y-3">
-                    <h2 className="text-base font-bold flex items-center gap-2">
-                      <span>{cat.icon}</span> {cat.label}
-                      <span className="text-xs text-muted-foreground font-normal ml-1">— {cat.description}</span>
-                    </h2>
-                    <div className="space-y-2">
-                      {catMilestones.map(milestone => {
-                        const isAchieved = achievedKeys.has(milestone.key);
-                        const isPastDue = milestone.expectedMonthMax < ageInMonths && !isAchieved;
-                        const isCurrent = milestone.expectedMonthMin <= ageInMonths && milestone.expectedMonthMax >= ageInMonths && !isAchieved;
-                        const isFuture = milestone.expectedMonthMin > ageInMonths;
-
-                        return (
-                          <Card
-                            key={milestone.key}
-                            className={cn(
-                              "card-healthcare cursor-pointer transition-all hover:shadow-md",
-                              isAchieved && "border-green-500/30 bg-green-500/5",
-                              isPastDue && "border-red-500/30 bg-red-500/5",
-                              isCurrent && "border-amber-500/30 bg-amber-500/5",
-                              isFuture && "opacity-60"
-                            )}
-                            onClick={() => handleToggleMilestone(milestone.key)}
-                          >
-                            <CardContent className="p-4">
-                              <div className="flex items-start gap-3">
-                                <div className="mt-0.5">
-                                  {isAchieved ? (
-                                    <CheckCircle2 className="w-5 h-5 text-green-500" />
-                                  ) : isPastDue ? (
-                                    <AlertTriangle className="w-5 h-5 text-red-500" />
-                                  ) : isCurrent ? (
-                                    <Clock className="w-5 h-5 text-amber-500" />
-                                  ) : (
-                                    <Circle className="w-5 h-5 text-muted-foreground" />
-                                  )}
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-start justify-between gap-2">
-                                    <h4 className={cn(
-                                      "text-sm font-semibold",
-                                      isAchieved ? "text-green-700 dark:text-green-400 line-through" : "text-foreground"
-                                    )}>
-                                      {milestone.name}
-                                    </h4>
-                                    <Badge variant="outline" className="text-[10px] flex-shrink-0">
-                                      {milestone.expectedMonthMin}-{milestone.expectedMonthMax}mo
-                                    </Badge>
-                                  </div>
-                                  <p className="text-xs text-muted-foreground mt-1">{milestone.description}</p>
-                                  {isPastDue && (
-                                    <p className="text-xs text-red-600 dark:text-red-400 mt-2 font-medium flex items-center gap-1">
-                                      <AlertTriangle className="w-3 h-3" />
-                                      {milestone.delayWarning}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-                            </CardContent>
-                          </Card>
-                        );
-                      })}
+        {/* Trophy Room (Badges) */}
+        <motion.div variants={itemVariants} className="md:col-span-2 space-y-4">
+          <h3 className="text-lg font-bold flex items-center gap-2">
+            <Award className="w-5 h-5 text-yellow-500" />
+            Trophy Room
+          </h3>
+          <Card>
+            <CardContent className="p-6">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6">
+                {data?.allBadges?.map((badge: any) => {
+                  const isEarned = earnedBadgeIds.has(badge.id);
+                  const Icon = IconMap[badge.icon_name] || IconMap['default'];
+                  
+                  return (
+                    <div key={badge.id} className={`flex flex-col items-center text-center space-y-3 p-4 rounded-xl transition-all ${isEarned ? 'bg-secondary/50 border border-primary/20 shadow-sm' : 'opacity-60 grayscale'}`}>
+                      <div className={`w-16 h-16 rounded-full flex items-center justify-center ${isEarned ? 'bg-primary/20 text-primary' : 'bg-muted text-muted-foreground'}`}>
+                        {isEarned ? (
+                          <Icon className="w-8 h-8 drop-shadow-md" />
+                        ) : (
+                          <Lock className="w-8 h-8" />
+                        )}
+                      </div>
+                      <div>
+                        <h4 className={`font-bold text-sm ${isEarned ? 'text-foreground' : 'text-muted-foreground'}`}>{badge.name}</h4>
+                        <p className="text-xs text-muted-foreground mt-1 max-w-[120px] mx-auto line-clamp-2">{badge.description}</p>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
 
-              <p className="text-[11px] text-muted-foreground text-center max-w-lg mx-auto">
-                Every child develops at their own pace. These milestones are general guidelines. A delay in one area doesn't necessarily indicate a problem.
-                If you have concerns, consult your pediatrician for a professional assessment.
-              </p>
-              </TabsContent>
-
-              <TabsContent value="growth" className="space-y-6">
-                <GrowthCharts 
-                  profileId={selectedProfile.id} 
-                  gender={selectedProfile.gender === 'female' ? 'female' : 'male'} 
-                  dateOfBirth={selectedProfile.dateOfBirth} 
-                />
-              </TabsContent>
-            </Tabs>
-          )}
-        </>
-      )}
-    </div>
+      </div>
+    </motion.div>
   );
 }

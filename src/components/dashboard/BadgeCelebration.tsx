@@ -79,7 +79,7 @@ export function BadgeCelebration() {
         <DialogHeader>
           <DialogTitle className="text-2xl font-bold text-center">New Badge Unlocked!</DialogTitle>
           <DialogDescription className="text-center">
-            {profile?.first_name} just earned a new achievement.
+            {profile?.firstName} just earned a new achievement.
           </DialogDescription>
         </DialogHeader>
         

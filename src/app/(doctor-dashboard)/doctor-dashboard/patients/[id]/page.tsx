@@ -54,7 +54,7 @@ export default function PatientDetailsPage() {
     setGeneratingAi(true);
     const res = await generatePatientAISummary(id);
     if (res.success) {
-      setAiSummary(res.summary);
+      setAiSummary(res.summary || null);
       toast.success("AI Summary generated successfully");
     } else {
       toast.error(res.error || "Failed to generate AI summary");

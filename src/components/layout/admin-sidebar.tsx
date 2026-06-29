@@ -13,7 +13,7 @@ import { useUIStore } from '@/lib/store';
 
 const adminNavItems = [
   { href: '/admin', label: 'Analytics Dashboard', icon: LayoutDashboard, category: 'OVERVIEW' },
-  { href: '/admin/providers', label: 'Doctors', icon: Users, category: 'MANAGEMENT' },
+  { href: '/admin/providers', label: 'Providers', icon: Users, category: 'MANAGEMENT' },
   { href: '/admin/hospitals', label: 'Hospitals & Clinics', icon: Building2, category: 'MANAGEMENT' },
   { href: '/admin/users', label: 'User Directory', icon: UserCircle, category: 'MANAGEMENT' },
   { href: '/admin/broadcasts', label: 'Broadcasts', icon: Megaphone, category: 'COMMUNICATION' },

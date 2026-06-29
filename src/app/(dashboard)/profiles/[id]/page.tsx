@@ -237,10 +237,10 @@ export default function ProfileDashboardPage() {
             doc.text('Upcoming Appointments', 14, startY);
             
             const aptData = apts.map(a => [
-              a.doctorName,
+              a.doctorName || 'Unknown',
               a.type,
-              new Date(a.date).toLocaleDateString(),
-              a.time
+              new Date(a.dateTime).toLocaleDateString(),
+              new Date(a.dateTime).toLocaleTimeString()
             ]);
 
             autoTable(doc, {

@@ -148,7 +148,7 @@ export default function MarketplacePage() {
                 <p className="text-sm font-medium text-muted-foreground">{plan.providerName}</p>
                 
                 <div className="mt-4 space-y-2">
-                  {plan.features.slice(0, 3).map((f, i) => (
+                  {plan.features.slice(0, 3).map((f: string, i: number) => (
                     <div key={i} className="flex items-start gap-2 text-xs text-muted-foreground">
                       <CheckCircle2 className="w-3.5 h-3.5 text-green-500 shrink-0 mt-0.5" />
                       <span>{f}</span>

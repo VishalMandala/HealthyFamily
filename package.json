@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.1",
+    "@ai-sdk/react": "^4.0.5",
     "@base-ui/react": "^1.6.0",
     "@google/genai": "^2.8.0",
     "@googlemaps/js-api-loader": "^2.1.1",

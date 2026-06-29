@@ -1,7 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
-
+import { revalidatePath } from 'next/cache';
 export async function getFamilyGamification() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -20,7 +20,7 @@ export async function getFamilyGamification() {
   // 2. Get profiles for this family
   const { data: profiles } = await supabase
     .from('patient_profiles')
-    .select('id, first_name, last_name')
+    .select('id, name, xp, level, avatar_url')
     .eq('family_id', familyId);
 
   if (!profiles || profiles.length === 0) return { streaks: [], earnedBadges: [], allBadges: [] };
@@ -50,3 +50,38 @@ export async function getFamilyGamification() {
     allBadges: allBadges || []
   };
 }
+
+export async function awardXP(profileId: string, amount: number) {
+  try {
+    const supabase = await createClient();
+
+    // Fetch current XP
+    const { data: profile, error: fetchError } = await supabase
+      .from('patient_profiles')
+      .select('xp')
+      .eq('id', profileId)
+      .single();
+
+    if (fetchError || !profile) {
+      throw fetchError || new Error('Profile not found');
+    }
+
+    const newXp = profile.xp + amount;
+
+    // Trigger update (which will fire handle_patient_xp_update if level crossed)
+    const { error: updateError } = await supabase
+      .from('patient_profiles')
+      .update({ xp: newXp })
+      .eq('id', profileId);
+
+    if (updateError) throw updateError;
+    
+    revalidatePath('/dashboard');
+    revalidatePath('/milestones');
+    return { success: true, newXp };
+  } catch (error: any) {
+    console.error('awardXP error:', error);
+    return { success: false, error: error.message };
+  }
+}
+

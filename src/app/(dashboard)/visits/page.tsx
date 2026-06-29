@@ -304,7 +304,7 @@ function ForwardToPharmacyModal({
 
           <div className="space-y-2">
             <label className="text-sm font-medium">Select Pharmacy <span className="text-red-500">*</span></label>
-            <Select value={selectedPharmacy} onValueChange={setSelectedPharmacy} required disabled={loading}>
+            <Select value={selectedPharmacy} onValueChange={val => setSelectedPharmacy(val || '')} required disabled={loading}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder={loading ? "Loading pharmacies..." : "Select a pharmacy..."} />
               </SelectTrigger>

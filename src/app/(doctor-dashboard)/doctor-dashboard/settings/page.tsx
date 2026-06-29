@@ -295,7 +295,7 @@ export default function DoctorSettingsPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="specialization">Specialization</Label>
-                <Select value={specialization} onValueChange={setSpecialization}>
+                <Select value={specialization} onValueChange={(val) => setSpecialization(val || '')}>
                   <SelectTrigger id="specialization">
                     <SelectValue placeholder="Select specialization" />
                   </SelectTrigger>
