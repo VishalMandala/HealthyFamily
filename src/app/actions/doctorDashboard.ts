@@ -550,6 +550,22 @@ export async function getDoctorVisits() {
   }
 }
 
+export async function getDiagnosticCenters() {
+  try {
+    const { supabase } = await getAuthDoctor();
+    const { data, error } = await supabase
+      .from('diagnostic_centers')
+      .select('id, name, city, state')
+      .eq('status', 'active');
+      
+    if (error) throw error;
+    return data;
+  } catch (error) {
+    console.error('Error fetching diagnostic centers:', error);
+    throw new Error('Failed to fetch diagnostic centers');
+  }
+}
+
 export async function createVisitRecord(data: {
   profileId: string;
   appointmentId?: string;
@@ -558,7 +574,7 @@ export async function createVisitRecord(data: {
   diagnosis: string;
   notes: string;
   prescriptions: { name: string; dosage: string; frequency: string; duration: string }[];
-  testsOrdered: { name: string; type: string; notes?: string }[];
+  testsOrdered: { name: string; type: string; notes?: string; centerId?: string }[];
   followUpDate?: string;
   rawTranscript?: string;
   aiStructuredNotes?: any;
@@ -583,39 +599,59 @@ export async function createVisitRecord(data: {
 
     if (visitError) throw visitError;
 
+    // We need the family owner ID for several patient relations
+    const { data: profileData } = await supabase
+      .from('patient_profiles')
+      .select('family_id')
+      .eq('id', data.profileId)
+      .single();
+      
+    let patientUserId = null;
+    if (profileData) {
+      const { data: familyData } = await supabase
+        .from('families')
+        .select('owner_id')
+        .eq('id', profileData.family_id)
+        .single();
+      patientUserId = familyData?.owner_id;
+    }
+
     // 2. If AI scribe was used, save the transcript
     if (data.rawTranscript || data.aiStructuredNotes) {
-      // Need to get the auth.users id corresponding to the profile
-      const { data: profileData } = await supabase
-        .from('patient_profiles')
-        .select('family_id')
-        .eq('id', data.profileId)
-        .single();
-        
-      if (profileData) {
-        // Patient ID corresponds to the family's owner, but for now we can use a generic logic 
-        // or just insert what we have. The `clinical_transcripts` schema requires `patient_id` (auth.users).
-        // Let's get the user ID who owns the family:
-        const { data: familyData } = await supabase
-          .from('families')
-          .select('owner_id')
-          .eq('id', profileData.family_id)
-          .single();
+      if (patientUserId) {
+        const { error: transcriptError } = await supabase.from('clinical_transcripts').insert({
+          visit_id: visitData.id,
+          doctor_id: doctor.id,
+          patient_id: patientUserId,
+          raw_transcript: data.rawTranscript || 'Audio transcription mock',
+          ai_structured_notes: data.aiStructuredNotes
+        });
 
-        if (familyData) {
-          const { error: transcriptError } = await supabase.from('clinical_transcripts').insert({
-            visit_id: visitData.id,
-            doctor_id: doctor.id,
-            patient_id: familyData.owner_id,
-            raw_transcript: data.rawTranscript || 'Audio transcription mock',
-            ai_structured_notes: data.aiStructuredNotes
-          });
-
-          if (transcriptError) console.error("Error saving transcript:", transcriptError);
-        }
+        if (transcriptError) console.error("Error saving transcript:", transcriptError);
       }
     }
 
+    // 3. Create Lab Appointments for tests ordered
+    if (patientUserId && data.testsOrdered && data.testsOrdered.length > 0) {
+      const labAppointments = data.testsOrdered
+        .filter(test => test.centerId) // Only those assigned to a center
+        .map(test => ({
+          patient_id: patientUserId,
+          center_id: test.centerId,
+          referring_doctor_id: doctor.id,
+          visit_id: visitData.id,
+          scheduled_date: new Date().toISOString().split('T')[0],
+          scheduled_time: '09:00:00', // Default mock time
+          collection_type: 'center',
+          notes: test.name + (test.notes ? ` - ${test.notes}` : ''),
+          status: 'pending'
+        }));
+
+      if (labAppointments.length > 0) {
+        const { error: labError } = await supabase.from('lab_appointments').insert(labAppointments);
+        if (labError) console.error("Error creating lab appointments:", labError);
+      }
+    }
     // 3. If an appointment was linked, mark it as completed
     if (data.appointmentId) {
       await supabase
@@ -990,3 +1026,174 @@ export async function getDoctorAvailableSlots(doctorId: string, dateString: stri
     return { success: false, error: error.message };
   }
 }
+
+export async function getPrescriptionTemplates() {
+  try {
+    const { supabase, doctor } = await getAuthDoctor();
+    const { data, error } = await supabase
+      .from('prescription_templates')
+      .select('*')
+      .eq('doctor_id', doctor.id)
+      .order('template_name', { ascending: true });
+    
+    if (error) throw error;
+    return { success: true, templates: data || [] };
+  } catch (error: any) {
+    return { success: false, error: error.message };
+  }
+}
+
+export async function savePrescriptionTemplate(name: string, medicines: any[]) {
+  try {
+    const { supabase, doctor } = await getAuthDoctor();
+    const { data, error } = await supabase
+      .from('prescription_templates')
+      .insert({
+        doctor_id: doctor.id,
+        template_name: name,
+        medications: medicines
+      })
+      .select()
+      .single();
+    
+    if (error) throw error;
+    return { success: true, template: data };
+  } catch (error: any) {
+    return { success: false, error: error.message };
+  }
+}
+
+export async function getPatientTimeline(patientId: string) {
+  try {
+    const { supabase } = await getAuthDoctor();
+
+    // 1. Fetch visits
+    const { data: visits, error: visitsError } = await supabase
+      .from('visits')
+      .select('*, doctor:doctor_id (name, specialization)')
+      .eq('profile_id', patientId)
+      .order('visit_date', { ascending: false });
+
+    if (visitsError) throw visitsError;
+
+    // 2. Fetch radiology reports
+    const { data: radiology, error: radError } = await supabase
+      .from('radiology_reports')
+      .select('*')
+      .eq('profile_id', patientId)
+      .order('date', { ascending: false });
+
+    if (radError) throw radError;
+
+    // 3. Fetch health metrics
+    const { data: metrics, error: metricsError } = await supabase
+      .from('health_metrics')
+      .select('*')
+      .eq('profile_id', patientId)
+      .order('recorded_at', { ascending: false });
+
+    if (metricsError) throw metricsError;
+
+    // 4. Fetch lab appointments & reports
+    const visitIds = (visits || []).map(v => v.id);
+    let labAppts: any[] = [];
+    if (visitIds.length > 0) {
+      const { data: labs, error: labsError } = await supabase
+        .from('lab_appointments')
+        .select('*, lab_tests (*), lab_reports (*), diagnostic_centers (*)')
+        .in('visit_id', visitIds);
+      if (labsError) throw labsError;
+      labAppts = labs || [];
+    }
+
+    // 5. Compile timeline
+    const timeline: any[] = [];
+
+    // Add visits
+    (visits || []).forEach(v => {
+      timeline.push({
+        id: v.id,
+        date: v.visit_date,
+        type: 'visit',
+        title: `Consultation with Dr. ${v.doctor?.name || 'Unknown'}`,
+        subtitle: v.doctor?.specialization || 'General Practitioner',
+        severity: 'normal',
+        details: {
+          diagnosis: v.diagnosis,
+          notes: decryptText(v.notes),
+          ai_summary: v.ai_summary,
+          prescriptions: v.prescriptions_given,
+          tests_ordered: v.tests_ordered
+        }
+      });
+    });
+
+    // Add radiology reports
+    (radiology || []).forEach(r => {
+      timeline.push({
+        id: r.id,
+        date: r.date,
+        type: 'radiology',
+        title: `Radiology Report - ${r.report_type}`,
+        subtitle: `Severity: ${r.severity}`,
+        severity: r.severity === 'urgent' ? 'urgent' : r.severity === 'attention_needed' ? 'warning' : 'normal',
+        details: {
+          clinical_indication: r.clinical_indication,
+          findings: r.findings,
+          impression: r.impression
+        }
+      });
+    });
+
+    // Add health metrics (group by day to avoid polluting the timeline)
+    const metricsByDate = new Map<string, any[]>();
+    (metrics || []).forEach(m => {
+      const dateStr = new Date(m.recorded_at || m.created_at).toISOString().split('T')[0];
+      if (!metricsByDate.has(dateStr)) {
+        metricsByDate.set(dateStr, []);
+      }
+      metricsByDate.get(dateStr)!.push(m);
+    });
+
+    metricsByDate.forEach((items, dateStr) => {
+      timeline.push({
+        id: `metric-${dateStr}`,
+        date: dateStr,
+        type: 'metric',
+        title: `Vitals & Health Metrics`,
+        subtitle: `${items.length} metrics recorded`,
+        severity: 'normal',
+        details: {
+          metrics: items.map(i => ({ type: i.type, value: i.value, unit: i.unit }))
+        }
+      });
+    });
+
+    // Add lab tests
+    labAppts.forEach(l => {
+      timeline.push({
+        id: l.id,
+        date: l.scheduled_date,
+        type: 'lab',
+        title: `Lab Test: ${l.lab_tests?.name || 'Diagnostic Test'}`,
+        subtitle: l.diagnostic_centers?.name || 'Diagnostic Center',
+        severity: l.status === 'completed' ? 'normal' : 'warning',
+        details: {
+          category: l.lab_tests?.category,
+          status: l.status,
+          notes: l.notes,
+          report: l.lab_reports?.[0] || l.lab_reports || null
+        }
+      });
+    });
+
+    // Sort timeline descending by date
+    timeline.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    return { success: true, timeline };
+  } catch (error: any) {
+    console.error('Error fetching patient timeline:', error);
+    return { success: false, error: error.message };
+  }
+}
+

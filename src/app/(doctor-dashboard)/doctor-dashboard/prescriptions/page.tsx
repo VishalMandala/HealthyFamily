@@ -6,7 +6,9 @@ import {
   Pill, Plus, Search, Calendar, User, 
   Save, X, FileText, AlertCircle
 } from 'lucide-react';
-import { getDoctorPrescriptions, createQuickPrescription } from '@/app/actions/doctorDashboard';
+import { getDoctorPrescriptions, createQuickPrescription, getPrescriptionTemplates, savePrescriptionTemplate } from '@/app/actions/doctorDashboard';
+import { toast } from 'sonner';
+
 
 export default function DoctorPrescriptionsPage() {
   const [prescriptionsHistory, setPrescriptionsHistory] = useState<any[]>([]);
@@ -22,6 +24,12 @@ export default function DoctorPrescriptionsPage() {
   const [notes, setNotes] = useState('');
   const [selectedPharmacy, setSelectedPharmacy] = useState('');
   const [medicines, setMedicines] = useState([{ name: '', dosage: '', frequency: '', duration: '', instructions: '' }]);
+  
+  // Template States
+  const [templates, setTemplates] = useState<any[]>([]);
+  const [selectedTemplate, setSelectedTemplate] = useState('');
+  const [saveAsTemplate, setSaveAsTemplate] = useState(false);
+  const [newTemplateName, setNewTemplateName] = useState('');
 
   useEffect(() => {
     fetchData();
@@ -35,7 +43,20 @@ export default function DoctorPrescriptionsPage() {
       setPatients(res.patients || []);
       setPharmacies(res.pharmacies || []);
     }
+    const templatesRes = await getPrescriptionTemplates();
+    if (templatesRes.success) {
+      setTemplates(templatesRes.templates || []);
+    }
     setLoading(false);
+  };
+
+  const handleApplyTemplate = (templateId: string) => {
+    setSelectedTemplate(templateId);
+    const template = templates.find(t => t.id === templateId);
+    if (template) {
+      setMedicines(template.medications || [{ name: '', dosage: '', frequency: '', duration: '', instructions: '' }]);
+      toast.success(`Applied template "${template.template_name}"`);
+    }
   };
 
   const handleAddMedicine = () => {
@@ -61,6 +82,11 @@ export default function DoctorPrescriptionsPage() {
     // Filter out empty rows
     const validMedicines = medicines.filter(m => m.name.trim() !== '');
     if (validMedicines.length === 0) return;
+
+    // If checked, save template
+    if (saveAsTemplate && newTemplateName.trim()) {
+      await savePrescriptionTemplate(newTemplateName, validMedicines);
+    }
 
     const res = await createQuickPrescription({
       profileId: selectedPatient,
@@ -95,6 +121,9 @@ export default function DoctorPrescriptionsPage() {
     setNotes('');
     setSelectedPharmacy('');
     setMedicines([{ name: '', dosage: '', frequency: '', duration: '', instructions: '' }]);
+    setSaveAsTemplate(false);
+    setNewTemplateName('');
+    setSelectedTemplate('');
   };
 
   const filteredHistory = prescriptionsHistory.filter(v => 
@@ -144,6 +173,25 @@ export default function DoctorPrescriptionsPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-8">
+              {/* Template Selection */}
+              {templates.length > 0 && (
+                <div className="bg-indigo-50/30 p-4 rounded-2xl border border-indigo-100/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div className="space-y-0.5">
+                    <h4 className="text-sm font-bold text-indigo-950">Apply Prescription Template</h4>
+                    <p className="text-xs text-slate-500">Speed up your workflow using saved standard treatments.</p>
+                  </div>
+                  <select
+                    value={selectedTemplate}
+                    onChange={(e) => handleApplyTemplate(e.target.value)}
+                    className="w-full sm:w-64 px-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all bg-white text-sm"
+                  >
+                    <option value="">Choose a template...</option>
+                    {templates.map(t => (
+                      <option key={t.id} value={t.id}>{t.template_name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
               {/* Basic Info */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div>
@@ -279,6 +327,29 @@ export default function DoctorPrescriptionsPage() {
                   placeholder="Dietary restrictions, rest advice..."
                   className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all bg-gray-50/50 resize-none"
                 />
+              </div>
+
+              {/* Save as Template Toggle */}
+              <div className="flex flex-col sm:flex-row gap-4 items-center bg-indigo-50/30 p-4 rounded-2xl border border-indigo-100/50">
+                <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
+                  <input 
+                    type="checkbox"
+                    checked={saveAsTemplate}
+                    onChange={(e) => setSaveAsTemplate(e.target.checked)}
+                    className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
+                  />
+                  Save prescription as reusable template
+                </label>
+                {saveAsTemplate && (
+                  <input 
+                    type="text"
+                    placeholder="Template Name (e.g. Cold & Cough Treatment)"
+                    value={newTemplateName}
+                    onChange={(e) => setNewTemplateName(e.target.value)}
+                    required={saveAsTemplate}
+                    className="flex-1 px-3 py-2 text-sm bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none"
+                  />
+                )}
               </div>
 
               <div className="flex justify-end gap-3 pt-6 border-t border-gray-100">

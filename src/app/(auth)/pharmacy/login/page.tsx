@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Loader2, Pill } from 'lucide-react';
+import { RoleSelector } from '@/components/auth/role-selector';
 
 export default function PharmacyLoginPage() {
   const router = useRouter();
@@ -48,8 +49,10 @@ export default function PharmacyLoginPage() {
         </CardDescription>
       </CardHeader>
       <CardContent>
+        <RoleSelector currentRole="Pharmacy" />
+        
         <form onSubmit={handleLogin} className="space-y-4">
-          <div className="space-y-2">
+          <div className="space-y-1">
             <label className="text-sm font-medium leading-none">Email</label>
             <Input
               type="email"
@@ -60,7 +63,7 @@ export default function PharmacyLoginPage() {
               className="h-11"
             />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1">
             <label className="text-sm font-medium leading-none">Password</label>
             <PasswordInput
               value={password}
@@ -79,12 +82,6 @@ export default function PharmacyLoginPage() {
           Not registered as a partner yet?{' '}
           <Link href="/pharmacy/register" className="text-emerald-600 font-medium hover:underline">
             Apply for Pharmacy Account
-          </Link>
-        </div>
-
-        <div className="text-center text-sm mt-2">
-          <Link href="/login" className="text-muted-foreground font-medium hover:underline">
-            ← Back to Patient Login
           </Link>
         </div>
       </CardContent>

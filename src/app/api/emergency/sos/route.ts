@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
       .from('emergency_access_tokens')
       .insert({
         user_id: user.id,
+        profile_id: profileId,
         expires_at: expiresAt.toISOString()
       })
       .select('token')

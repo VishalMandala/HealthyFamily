@@ -12,7 +12,7 @@ import { Progress } from '@/components/ui/progress';
 export function AbhaOtpModal({ isOpen, onClose }: { isOpen: boolean, onClose: () => void }) {
   const { profiles, selectedProfileId, updateProfile } = useProfileStore();
   const currentProfile = profiles.find(p => p.id === selectedProfileId) || (profiles.length > 0 ? profiles[0] : null);
-  const [step, setStep] = useState<'init' | 'otp' | 'syncing' | 'success'>('init');
+  const [step, setStep] = useState<'init' | 'otp' | 'syncing' | 'success' | 'sync-failed'>('init');
   const [abhaNumber, setAbhaNumber] = useState('');
   const [otp, setOtp] = useState('');
   const [txnId, setTxnId] = useState('');
@@ -20,6 +20,11 @@ export function AbhaOtpModal({ isOpen, onClose }: { isOpen: boolean, onClose: ()
   const [syncProgress, setSyncProgress] = useState(0);
 
   const handleSendOtp = async () => {
+    if (typeof window !== 'undefined' && !navigator.onLine) {
+      toast.error('No internet connection. Please verify your network.');
+      return;
+    }
+
     if (abhaNumber.length < 14) {
       toast.error('Please enter a valid 14-digit ABHA Number');
       return;
@@ -47,6 +52,11 @@ export function AbhaOtpModal({ isOpen, onClose }: { isOpen: boolean, onClose: ()
   };
 
   const handleVerifyOtp = async () => {
+    if (typeof window !== 'undefined' && !navigator.onLine) {
+      toast.error('No internet connection. Please verify your network.');
+      return;
+    }
+
     if (otp.length !== 6) {
       toast.error('Please enter a valid 6-digit OTP');
       return;
@@ -78,6 +88,14 @@ export function AbhaOtpModal({ isOpen, onClose }: { isOpen: boolean, onClose: ()
   };
 
   const startSync = async () => {
+    if (typeof window !== 'undefined' && !navigator.onLine) {
+      setStep('sync-failed');
+      return;
+    }
+
+    setSyncProgress(0);
+    setStep('syncing');
+
     // Simulate syncing progress while the API pulls data
     let progress = 0;
     const interval = setInterval(() => {
@@ -102,8 +120,7 @@ export function AbhaOtpModal({ isOpen, onClose }: { isOpen: boolean, onClose: ()
       }
     } catch (err) {
       clearInterval(interval);
-      toast.error('Failed to sync records, but ABHA is linked.');
-      setTimeout(() => setStep('success'), 600);
+      setStep('sync-failed');
     }
   };
 
@@ -130,6 +147,7 @@ export function AbhaOtpModal({ isOpen, onClose }: { isOpen: boolean, onClose: ()
             {step === 'otp' && "Enter the OTP sent to your Aadhaar-linked mobile number."}
             {step === 'syncing' && "Securely downloading your longitudinal health records..."}
             {step === 'success' && "ABHA Linked Successfully!"}
+            {step === 'sync-failed' && "ABHA linked, but sync failed."}
           </DialogDescription>
         </DialogHeader>
 
@@ -179,6 +197,28 @@ export function AbhaOtpModal({ isOpen, onClose }: { isOpen: boolean, onClose: ()
               <div className="space-y-2">
                 <p className="text-sm font-medium text-slate-700">Connecting to ABDM Network...</p>
                 <Progress value={syncProgress} className="h-2" />
+              </div>
+            </div>
+          )}
+
+          {step === 'sync-failed' && (
+            <div className="space-y-6 py-6 text-center animate-in zoom-in-95">
+              <div className="mx-auto w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center">
+                <ShieldAlert className="w-10 h-10 text-amber-600" />
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-lg font-semibold text-slate-900">ABHA Linked, Sync Pending</h3>
+                <p className="text-sm text-slate-500 leading-relaxed">
+                  Your ABHA ID was successfully linked to your profile, but we encountered a network issue trying to sync records from ABDM.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2 pt-2">
+                <Button className="w-full" onClick={startSync}>
+                  Retry Sync
+                </Button>
+                <Button variant="outline" className="w-full" onClick={() => setStep('success')}>
+                  Skip for Now
+                </Button>
               </div>
             </div>
           )}

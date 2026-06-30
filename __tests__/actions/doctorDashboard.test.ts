@@ -88,4 +88,33 @@ describe('Doctor Dashboard Actions', () => {
       expect(result.success).toBe(true);
     });
   });
+
+  describe('getDiagnosticCenters', () => {
+    it('should fetch available diagnostic centers', async () => {
+      const { getDiagnosticCenters } = await import('@/app/actions/doctorDashboard');
+      const result = await getDiagnosticCenters();
+      expect(Array.isArray(result)).toBe(true);
+    });
+  });
+
+  describe('createVisitRecord', () => {
+    it('should successfully create a visit record with lab tests', async () => {
+      const { createVisitRecord } = await import('@/app/actions/doctorDashboard');
+      
+      const payload = {
+        profileId: 'pat-1',
+        visitDate: '2026-07-01',
+        reason: 'Fever',
+        diagnosis: 'Viral',
+        notes: 'Take rest',
+        prescriptions: [],
+        testsOrdered: [
+          { name: 'CBC', type: 'Blood', notes: 'Fasting', centerId: 'center-1' }
+        ]
+      };
+      
+      const result = await createVisitRecord(payload);
+      expect(result.success).toBe(true);
+    });
+  });
 });

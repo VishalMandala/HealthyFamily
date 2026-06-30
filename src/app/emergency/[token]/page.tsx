@@ -38,7 +38,7 @@ export default async function EmergencyVaultPage({ params }: PageProps) {
   // 1. Validate Token
   const { data: tokenData, error: tokenError } = await supabaseAdmin
     .from('emergency_access_tokens')
-    .select('user_id, expires_at')
+    .select('user_id, profile_id, expires_at')
     .eq('token', token)
     .single();
 
@@ -73,18 +73,11 @@ export default async function EmergencyVaultPage({ params }: PageProps) {
 
   const userId = tokenData.user_id;
 
-  // 2. Fetch User Profile
-  const { data: userProfile } = await supabaseAdmin
-    .from('users')
-    .select('full_name, avatar_url')
-    .eq('id', userId)
-    .single();
-
   // 3. Fetch Patient Profile (Medical Info)
   const { data: patientProfile } = await supabaseAdmin
     .from('patient_profiles')
-    .select('blood_group, allergies, chronic_conditions, emergency_contacts')
-    .eq('user_id', userId)
+    .select('first_name, last_name, gender, date_of_birth, blood_group, allergies, chronic_conditions, emergency_contacts')
+    .eq('id', tokenData.profile_id)
     .single();
 
   if (!patientProfile) {
@@ -122,7 +115,7 @@ export default async function EmergencyVaultPage({ params }: PageProps) {
         <Card className="border-red-200 shadow-md">
           <CardHeader className="bg-white border-b border-red-100">
             <CardTitle className="text-2xl text-slate-800">
-              {userProfile?.full_name || 'Unknown Patient'}
+              {patientProfile ? `${patientProfile.first_name} ${patientProfile.last_name}` : 'Unknown Patient'}
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-6 grid grid-cols-1 md:grid-cols-2 gap-6">

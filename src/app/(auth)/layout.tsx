@@ -9,7 +9,7 @@ import Image from 'next/image';
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
-  let heroImage = '/images/auth-hero.png';
+  let heroImage = '/images/patient-hero.png';
   let heroTitle = 'Secure your wellness journey.';
   let heroDesc = 'One unified platform for your entire family\'s health records, prescriptions, and appointments.';
 
@@ -21,6 +21,14 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
     heroImage = '/images/pharmacy-hero.png';
     heroTitle = 'Streamline your pharmacy operations.';
     heroDesc = 'Receive digital prescriptions, manage billing, and fulfill orders with ease.';
+  } else if (pathname.includes('/hospital')) {
+    heroImage = '/images/hospital-hero.png';
+    heroTitle = 'Centralized Hospital Management.';
+    heroDesc = 'Manage staff, departments, and overarching institution settings securely.';
+  } else if (pathname.includes('/diagnostic')) {
+    heroImage = '/images/diagnostic-hero.png';
+    heroTitle = 'Advanced Diagnostic Portal.';
+    heroDesc = 'Streamline test results, lab appointments, and medical analyses seamlessly.';
   }
 
   return (

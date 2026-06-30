@@ -78,3 +78,42 @@ export async function updateReferralStatus(referralId: string, status: 'accepted
     return { success: false, error: error.message };
   }
 }
+
+export async function getSpecialists() {
+  try {
+    const supabase = await createClient();
+    const { data: authData } = await supabase.auth.getUser();
+    if (!authData.user) throw new Error('Not authenticated');
+
+    const { data, error } = await supabase
+      .from('doctors')
+      .select('id, name, specialization')
+      .eq('verification_status', 'verified');
+
+    if (error) throw error;
+    
+    // Filter out current logged-in doctor if possible, but let's keep it simple
+    return { success: true, specialists: data || [] };
+  } catch (error: any) {
+    return { success: false, error: error.message };
+  }
+}
+
+export async function getPatients() {
+  try {
+    const supabase = await createClient();
+    const { data: authData } = await supabase.auth.getUser();
+    if (!authData.user) throw new Error('Not authenticated');
+
+    const { data, error } = await supabase
+      .from('patient_profiles')
+      .select('id, name')
+      .order('name', { ascending: true });
+
+    if (error) throw error;
+    return { success: true, patients: data || [] };
+  } catch (error: any) {
+    return { success: false, error: error.message };
+  }
+}
+

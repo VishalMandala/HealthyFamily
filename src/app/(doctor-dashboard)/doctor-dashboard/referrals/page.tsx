@@ -7,7 +7,7 @@ import {
   ArrowRight, ArrowLeft, CheckCircle2, 
   X, AlertCircle, Clock, Stethoscope, Briefcase
 } from 'lucide-react';
-import { getReferrals, createReferral, updateReferralStatus } from '@/app/actions/doctorReferrals';
+import { getReferrals, createReferral, updateReferralStatus, getSpecialists, getPatients } from '@/app/actions/doctorReferrals';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 
@@ -26,8 +26,8 @@ export default function ReferralsPage() {
   const [clinicalNotes, setClinicalNotes] = useState('');
 
   // Mock search data (in a real app, this would be an API call to search doctors and patients)
-  const [mockSpecialists, setMockSpecialists] = useState([{ id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', name: 'Dr. Jane Smith', specialty: 'Cardiology' }]);
-  const [mockPatients, setMockPatients] = useState([{ id: 'a5c0b784-91e8-4221-a39c-bc04efd8c1ad', name: 'Vishal Mandala' }]);
+  const [specialists, setSpecialists] = useState<any[]>([]);
+  const [patients, setPatients] = useState<any[]>([]);
 
   useEffect(() => {
     fetchData();
@@ -39,6 +39,14 @@ export default function ReferralsPage() {
     if (res.success) {
       setIncoming(res.incoming || []);
       setOutgoing(res.outgoing || []);
+    }
+    const specsRes = await getSpecialists();
+    if (specsRes.success) {
+      setSpecialists(specsRes.specialists || []);
+    }
+    const patientsRes = await getPatients();
+    if (patientsRes.success) {
+      setPatients(patientsRes.patients || []);
     }
     setLoading(false);
   };
@@ -149,7 +157,7 @@ export default function ReferralsPage() {
                     className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all bg-gray-50/50"
                   >
                     <option value="">Choose patient...</option>
-                    {mockPatients.map(p => (
+                    {patients.map(p => (
                       <option key={p.id} value={p.id}>{p.name}</option>
                     ))}
                   </select>
@@ -163,8 +171,8 @@ export default function ReferralsPage() {
                     className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all bg-gray-50/50"
                   >
                     <option value="">Choose specialist...</option>
-                    {mockSpecialists.map(s => (
-                      <option key={s.id} value={s.id}>{s.name} ({s.specialty})</option>
+                    {specialists.map(s => (
+                      <option key={s.id} value={s.id}>{s.name} ({s.specialization || 'General Practitioner'})</option>
                     ))}
                   </select>
                 </div>

@@ -37,7 +37,7 @@ export default function VaultPage() {
   const [uploadingFiles, setUploadingFiles] = useState<{ name: string; progress: number; status: 'uploading' | 'done' | 'error' }[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const supabase = createClient();
-  const [parsingDocId, setParsingDocId] = useState<string | null>(null);
+  const [parsingDocIds, setParsingDocIds] = useState<string[]>([]);
   const [isSyncingAbha, setIsSyncingAbha] = useState(false);
 
   useEffect(() => { 
@@ -73,16 +73,16 @@ export default function VaultPage() {
     }
   };
 
-  const handleParseDocument = async (docId: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleParseDocument = async (docId: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
     if (!currentProfileId) return;
     
-    setParsingDocId(docId);
+    setParsingDocIds(prev => [...prev, docId]);
     toast.info("AI is analyzing the document...");
     
     const result = await parseDocumentWithAI(docId, currentProfileId);
     
-    setParsingDocId(null);
+    setParsingDocIds(prev => prev.filter(id => id !== docId));
     if (result.success) {
       if (result.metricsCount === 0) {
         toast.success("Document analyzed, but no measurable metrics found.");
@@ -219,6 +219,24 @@ export default function VaultPage() {
         setUploadingFiles(prev =>
           prev.map((f, i) => i === totalIndex ? { ...f, progress: 100, status: 'done' } : f)
         );
+
+        // Auto-parse in background for supported types
+        if (['lab_report', 'prescription', 'scan'].includes(category)) {
+          setParsingDocIds(prev => [...prev, dbDoc.id]);
+          toast.info(`Analyzing ${dbDoc.title} in the background...`);
+          
+          parseDocumentWithAI(dbDoc.id, currentProfileId).then((result) => {
+            setParsingDocIds(prev => prev.filter(id => id !== dbDoc.id));
+            if (result.success) {
+              if (result.metricsCount && result.metricsCount > 0) {
+                toast.success(`Extracted ${result.metricsCount} metrics from ${dbDoc.title}. View them in Intelligence!`, { duration: 5000 });
+              }
+              setDocuments(prev => prev.map(d => d.id === dbDoc.id ? { ...d, isParsed: true } : d));
+            } else {
+              toast.error(result.error || `Failed to analyze ${dbDoc.title}`);
+            }
+          }).catch(console.error);
+        }
 
       } catch (error) {
         console.error("Upload error:", error);
@@ -495,9 +513,9 @@ export default function VaultPage() {
                             size="sm" 
                             className="h-7 text-xs px-2 ml-2 bg-indigo-50 text-indigo-600 border-indigo-200 hover:bg-indigo-100 hover:text-indigo-700 dark:bg-indigo-900/20 dark:border-indigo-800"
                             onClick={(e) => handleParseDocument(doc.id, e)}
-                            disabled={parsingDocId === doc.id}
+                            disabled={parsingDocIds.includes(doc.id)}
                           >
-                            {parsingDocId === doc.id ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : "✨ Analyze"}
+                            {parsingDocIds.includes(doc.id) ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : "✨ Analyze"}
                           </Button>
                         )
                       )}
@@ -549,9 +567,9 @@ export default function VaultPage() {
                             size="sm" 
                             className="w-full text-xs bg-indigo-50 text-indigo-600 border-indigo-200 hover:bg-indigo-100 hover:text-indigo-700 dark:bg-indigo-900/20 dark:border-indigo-800"
                             onClick={(e) => handleParseDocument(doc.id, e)}
-                            disabled={parsingDocId === doc.id}
+                            disabled={parsingDocIds.includes(doc.id)}
                           >
-                            {parsingDocId === doc.id ? (
+                            {parsingDocIds.includes(doc.id) ? (
                               <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> Analyzing...</>
                             ) : (
                               "✨ Analyze with AI"

@@ -7,7 +7,7 @@ import {
   MessageSquare, User, Building, Clock, 
   CheckCircle2, XCircle, ArrowRight, Save, Shield
 } from 'lucide-react';
-import { getPlatformDisputes, updateDisputeStatus } from '@/app/actions/adminDisputes';
+import { getPlatformDisputes, updateDisputeStatus, resolveRefundDispute } from '@/app/actions/adminDisputes';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 
@@ -21,6 +21,8 @@ export default function DisputesPage() {
   const [selectedDispute, setSelectedDispute] = useState<any | null>(null);
   const [adminNotes, setAdminNotes] = useState('');
   const [disputeStatus, setDisputeStatus] = useState<any>('open');
+  const [refundAmount, setRefundAmount] = useState<string>('');
+  const [refunding, setRefunding] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -46,6 +48,21 @@ export default function DisputesPage() {
     } else {
       toast.error('Failed to update dispute');
     }
+  };
+
+  const handleRefundAction = async (action: 'refund' | 'reject') => {
+    if (!selectedDispute) return;
+    setRefunding(true);
+    const amount = action === 'refund' ? Number(refundAmount || 0) : 0;
+    const res = await resolveRefundDispute(selectedDispute.id, action, amount, adminNotes);
+    if (res.success) {
+      toast.success(action === 'refund' ? 'Refund processed successfully' : 'Refund request rejected');
+      setSelectedDispute(null);
+      fetchData();
+    } else {
+      toast.error(res.error || 'Failed to resolve refund');
+    }
+    setRefunding(false);
   };
 
   const filteredDisputes = disputes.filter(d => {
@@ -133,6 +150,7 @@ export default function DisputesPage() {
                   setSelectedDispute(dispute);
                   setDisputeStatus(dispute.status);
                   setAdminNotes(dispute.admin_notes || '');
+                  setRefundAmount(dispute.appointment?.amount ? String(dispute.appointment.amount) : '');
                 }}
                 className={`p-5 rounded-2xl border cursor-pointer transition-all ${
                   selectedDispute?.id === dispute.id 
@@ -199,10 +217,74 @@ export default function DisputesPage() {
                 <div className="space-y-6">
                   <div>
                     <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Description</h4>
-                    <p className="text-sm text-gray-700 bg-gray-50 p-4 rounded-xl border border-gray-100 leading-relaxed">
+                    <p className="text-sm text-gray-700 bg-gray-50 p-4 rounded-xl border border-gray-100 leading-relaxed mb-4">
                       {selectedDispute.description || "No description provided."}
                     </p>
                   </div>
+
+                  {selectedDispute.appointment && (
+                    <div className="bg-red-50/50 p-4 rounded-xl border border-red-100 space-y-3 mb-4">
+                      <h4 className="text-xs font-bold text-red-800 uppercase tracking-wider">Linked Appointment</h4>
+                      <div className="grid grid-cols-2 gap-y-2 text-xs text-slate-700">
+                        <div>
+                          <span className="font-semibold text-slate-500">Service:</span> {selectedDispute.appointment.title}
+                        </div>
+                        <div>
+                          <span className="font-semibold text-slate-500">Provider:</span> {selectedDispute.appointment.doctor_name || 'N/A'}
+                        </div>
+                        <div>
+                          <span className="font-semibold text-slate-500">Amount Paid:</span> ₹{selectedDispute.appointment.amount || 0}
+                        </div>
+                        <div>
+                          <span className="font-semibold text-slate-500">Payment Status:</span> 
+                          <span className={`ml-1 font-bold ${
+                            selectedDispute.appointment.payment_status === 'refunded' ? 'text-red-600' : 'text-green-600'
+                          }`}>
+                            {selectedDispute.appointment.payment_status}
+                          </span>
+                        </div>
+                        {selectedDispute.refund_status && selectedDispute.refund_status !== 'none' && (
+                          <div className="col-span-2 mt-1 p-2 bg-white rounded border flex items-center justify-between">
+                            <span className="font-semibold">Dispute Refund:</span>
+                            <Badge variant={selectedDispute.refund_status === 'refunded' ? 'success' as any : 'destructive'}>
+                              {selectedDispute.refund_status}
+                            </Badge>
+                          </div>
+                        )}
+                      </div>
+                      
+                      {selectedDispute.appointment.payment_status !== 'refunded' && selectedDispute.status !== 'resolved' && (
+                        <div className="space-y-3 pt-2 border-t border-red-200">
+                          <div>
+                            <label className="text-xs font-semibold text-slate-500 block mb-1">Refund Amount (₹)</label>
+                            <input 
+                              type="number"
+                              value={refundAmount}
+                              onChange={(e) => setRefundAmount(e.target.value)}
+                              className="w-full text-sm px-3 py-2 bg-white border border-gray-200 rounded-lg focus:ring-2 focus:ring-red-100"
+                              placeholder="Enter amount..."
+                            />
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              disabled={refunding}
+                              onClick={() => handleRefundAction('refund')}
+                              className="flex-1 bg-green-600 hover:bg-green-700 text-white text-xs font-bold py-2.5 rounded-lg transition-colors flex items-center justify-center gap-1"
+                            >
+                              Approve Refund
+                            </button>
+                            <button
+                              disabled={refunding}
+                              onClick={() => handleRefundAction('reject')}
+                              className="flex-1 bg-red-600 hover:bg-red-700 text-white text-xs font-bold py-2.5 rounded-lg transition-colors flex items-center justify-center gap-1"
+                            >
+                              Reject Refund
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div>
                     <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Status</h4>

@@ -119,9 +119,11 @@ Interpretation: Patient shows signs of pre-diabetes with elevated HbA1c and fast
       .from('vault_documents')
       .insert({
         profile_id: profileId,
+        uploaded_by: user.id,
         title: 'Apollo Hospitals - Routine Checkup (ABDM Sync)',
-        document_type: 'lab_report',
-        file_path: filePath,
+        category: 'lab-report',
+        file_type: 'txt',
+        file_size: mockReportContent.length,
         file_url: publicUrl,
         date: new Date().toISOString().split('T')[0],
         tags: ['abdm', 'blood_test', 'auto-sync'],

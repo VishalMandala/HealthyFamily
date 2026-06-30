@@ -10,6 +10,7 @@ import { PasswordInput } from '@/components/ui/password-input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Loader2 } from 'lucide-react';
+import { RoleSelector } from '@/components/auth/role-selector';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -91,6 +92,8 @@ export default function LoginPage() {
         </CardDescription>
       </CardHeader>
       <CardContent>
+        <RoleSelector currentRole="Patient" />
+        
         <Tabs defaultValue="email" className="w-full">
           <TabsList className="grid w-full grid-cols-2 mb-4">
             <TabsTrigger value="email">Email</TabsTrigger>
@@ -99,7 +102,7 @@ export default function LoginPage() {
 
           <TabsContent value="email">
             <form onSubmit={handleEmailLogin} className="space-y-4">
-              <div className="space-y-2">
+              <div className="space-y-1">
                 <label className="text-sm font-medium leading-none" htmlFor="email">Email</label>
                 <Input
                   id="email"
@@ -112,10 +115,10 @@ export default function LoginPage() {
                   className="h-11"
                 />
               </div>
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <div className="flex items-end justify-between">
                   <label className="text-sm font-medium leading-none" htmlFor="password">Password</label>
-                  <Link href="#" className="text-sm text-primary hover:underline">Forgot password?</Link>
+                  <Link href="#" className="text-sm text-primary hover:underline leading-none">Forgot password?</Link>
                 </div>
                 <PasswordInput
                   id="password"
@@ -135,7 +138,7 @@ export default function LoginPage() {
           <TabsContent value="phone">
             {!otpSent ? (
               <form onSubmit={handleSendOtp} className="space-y-4">
-                <div className="space-y-2">
+                <div className="space-y-1">
                   <label className="text-sm font-medium leading-none" htmlFor="phone">Mobile Number</label>
                   <div className="flex">
                     <div className="flex items-center justify-center px-3 border border-r-0 border-input rounded-l-md bg-muted text-sm text-muted-foreground font-medium">
@@ -160,7 +163,7 @@ export default function LoginPage() {
               </form>
             ) : (
               <form onSubmit={handleVerifyOtp} className="space-y-4">
-                <div className="space-y-2">
+                <div className="space-y-1">
                   <label className="text-sm font-medium leading-none" htmlFor="otp">Enter OTP</label>
                   <Input
                     id="otp"
@@ -227,20 +230,6 @@ export default function LoginPage() {
           Don't have an account?{' '}
           <Link href="/register" className="text-primary font-medium hover:underline">
             Create one
-          </Link>
-        </div>
-        
-        <div className="text-center text-sm mt-2">
-          Are you a doctor?{' '}
-          <Link href="/doctor/login" className="text-primary font-medium hover:underline">
-            Doctor Sign In
-          </Link>
-        </div>
-
-        <div className="text-center text-sm mt-2">
-          Pharmacy Partner?{' '}
-          <Link href="/pharmacy/login" className="text-primary font-medium hover:underline">
-            Pharmacy Sign In
           </Link>
         </div>
       </CardContent>

@@ -157,3 +157,76 @@ export async function getPharmacyDashboardStats() {
     return { success: false, error: error.message };
   }
 }
+
+export async function getPredictiveInventoryAlerts() {
+  try {
+    const { supabase, pharmacyId } = await getAuthPharmacist();
+
+    // 1. Fetch all inventory items
+    const { data: inventory, error: invError } = await supabase
+      .from('pharmacy_inventory')
+      .select('*')
+      .eq('pharmacy_id', pharmacyId);
+
+    if (invError) throw invError;
+    if (!inventory || inventory.length === 0) return { success: true, alerts: [] };
+
+    // 2. Fetch active medications from patient profiles (or general patient prescriptions)
+    const { data: meds } = await supabase
+      .from('medications')
+      .select('*')
+      .eq('status', 'active');
+    
+    const activeMedications = meds || [];
+
+    // Helper to parse frequency into daily count
+    const parseDailyFrequency = (freq: string): number => {
+      const lower = (freq || '').toLowerCase().trim();
+      if (lower.includes('once') || lower.includes('1 time') || lower === '1-0-0' || lower === '0-1-0' || lower === '0-0-1') return 1;
+      if (lower.includes('twice') || lower.includes('2 times') || lower === '1-0-1' || lower === '1-1-0') return 2;
+      if (lower.includes('thrice') || lower.includes('3 times') || lower === '1-1-1') return 3;
+      if (lower.includes('four') || lower.includes('4 times')) return 4;
+      const match = lower.match(/(\d+)\s*times/);
+      if (match) return parseInt(match[1], 10);
+      return 1; // default fallback
+    };
+
+    const alerts: any[] = [];
+
+    inventory.forEach((item: any) => {
+      // Find matching medications
+      const matchingMeds = activeMedications.filter((med: any) => 
+        med.name.toLowerCase().includes(item.medication_name.toLowerCase()) ||
+        item.medication_name.toLowerCase().includes(med.name.toLowerCase())
+      );
+
+      // Compute total daily demand
+      let dailyDemand = 0;
+      matchingMeds.forEach((med: any) => {
+        dailyDemand += parseDailyFrequency(med.frequency);
+      });
+
+      if (dailyDemand > 0) {
+        const daysRemaining = item.stock_level / dailyDemand;
+        const safeMargin = dailyDemand * 7; // 7 days of safe buffer
+
+        if (item.stock_level < safeMargin || daysRemaining < 7) {
+          alerts.push({
+            id: item.id,
+            medication_name: item.medication_name,
+            stock_level: item.stock_level,
+            daily_demand: dailyDemand,
+            days_remaining: Math.max(0, Number(daysRemaining.toFixed(1))),
+            recommended_reorder: dailyDemand * 30 // 30 days buffer
+          });
+        }
+      }
+    });
+
+    return { success: true, alerts };
+  } catch (error: any) {
+    console.error('Error calculating predictive inventory alerts:', error);
+    return { success: false, error: error.message };
+  }
+}
+

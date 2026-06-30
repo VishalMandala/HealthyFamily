@@ -1,15 +1,49 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
-// Mock Webhook for Wearable Integrations (HealthKit / Google Fit)
+// Helper to resolve user_id for a patient profile in the family
+async function findUserIdForProfile(supabaseAdmin: any, profileId: string) {
+  const { data: profile } = await supabaseAdmin
+    .from('patient_profiles')
+    .select('family_id, first_name, last_name')
+    .eq('id', profileId)
+    .single();
+
+  if (!profile) return null;
+
+  const { data: members } = await supabaseAdmin
+    .from('family_members')
+    .select(`
+      user_id,
+      role,
+      user:users (
+        id,
+        first_name,
+        last_name
+      )
+    `)
+    .eq('family_id', profile.family_id);
+
+  if (!members || members.length === 0) return null;
+
+  const match = members.find((m: any) => 
+    m.user && 
+    m.user.first_name?.toLowerCase() === profile.first_name?.toLowerCase() &&
+    m.user.last_name?.toLowerCase() === profile.last_name?.toLowerCase()
+  );
+
+  if (match) return match.user_id;
+
+  const owner = members.find((m: any) => m.role === 'owner') || members[0];
+  return owner.user_id;
+}
+
 export async function POST(req: Request) {
   try {
     const payload = await req.json();
-    const { provider, provider_user_id, metrics } = payload;
+    const { provider, provider_user_id, metrics, alert_type } = payload;
     
-    // In a real integration, we'd verify a webhook signature from the provider here.
-
-    if (!provider || !provider_user_id || !metrics) {
+    if (!provider || !provider_user_id) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
@@ -33,59 +67,102 @@ export async function POST(req: Request) {
     const profileId = connection.profile_id;
     const today = new Date().toISOString().split('T')[0];
 
-    // 2. Upsert daily metrics
-    const { error: upsertError } = await supabaseAdmin
-      .from('fitness_daily')
-      .upsert({
-        profile_id: profileId,
-        date: today,
-        steps: metrics.steps,
-        calories_burned: metrics.calories_burned,
-        active_minutes: metrics.active_minutes,
-        avg_heart_rate: metrics.avg_heart_rate,
-        source: provider
-      }, { onConflict: 'profile_id, date' });
+    // 2. Fetch Profile Family Info for notifications
+    const { data: profile } = await supabaseAdmin
+      .from('patient_profiles')
+      .select('family_id, first_name, last_name, xp')
+      .eq('id', profileId)
+      .single();
 
-    if (upsertError) {
-      console.error('Error saving metrics:', upsertError);
-      return NextResponse.json({ error: 'Failed to save metrics' }, { status: 500 });
-    }
-    
-    // Update last synced at
-    await supabaseAdmin
-      .from('device_connections')
-      .update({ last_synced_at: new Date().toISOString() })
-      .eq('profile_id', profileId)
-      .eq('provider', provider);
+    // 3. Check for Irregular Vitals & Webhook Alerts
+    const isHighHeartRate = metrics?.avg_heart_rate && metrics.avg_heart_rate > 140;
+    const isLowHeartRate = metrics?.avg_heart_rate && metrics.avg_heart_rate < 45;
+    const triggeredAlert = alert_type || (isHighHeartRate ? 'irregular_heart_rate' : isLowHeartRate ? 'irregular_heart_rate' : null);
 
-    // 3. Check for Gamification XP
-    let xpToAward = 0;
-    if (metrics.steps && metrics.steps >= 10000) {
-      xpToAward += 50; // Award 50 XP for hitting 10k steps
-    }
-    if (metrics.active_minutes && metrics.active_minutes >= 30) {
-      xpToAward += 50; // Award 50 XP for 30 active minutes
+    if (triggeredAlert && profile) {
+      const recipientUserId = await findUserIdForProfile(supabaseAdmin, profileId);
+      
+      if (recipientUserId) {
+        // Insert alert into wearable_alerts
+        await supabaseAdmin
+          .from('wearable_alerts')
+          .insert({
+            user_id: recipientUserId,
+            device_type: provider,
+            alert_type: triggeredAlert,
+            raw_data: payload,
+            resolved: false
+          });
+
+        // Construct notification message
+        let title = '🚨 Critical Vitals Alert';
+        let message = `Irregular readings detected on ${profile.first_name}'s device.`;
+        if (triggeredAlert === 'fall_detected') {
+          title = '⚠️ Fall Detected';
+          message = `Emergency: A fall was detected by ${profile.first_name}'s wearable.`;
+        } else if (triggeredAlert === 'irregular_heart_rate') {
+          title = '❤️ Irregular Vitals';
+          message = `${profile.first_name}'s heart rate reached an irregular level: ${metrics.avg_heart_rate} bpm.`;
+        }
+
+        // Insert notification
+        await supabaseAdmin
+          .from('notifications')
+          .insert({
+            family_id: profile.family_id,
+            type: 'critical',
+            title,
+            message,
+            is_read: false,
+            action_url: '/emergency'
+          });
+      }
     }
 
-    if (xpToAward > 0) {
-      const { data: profile } = await supabaseAdmin
-        .from('patient_profiles')
-        .select('xp')
-        .eq('id', profileId)
-        .single();
-        
-      if (profile) {
+    // 4. Upsert daily metrics if they are provided
+    if (metrics) {
+      const { error: upsertError } = await supabaseAdmin
+        .from('fitness_daily')
+        .upsert({
+          profile_id: profileId,
+          date: today,
+          steps: metrics.steps,
+          calories_burned: metrics.calories_burned,
+          active_minutes: metrics.active_minutes,
+          avg_heart_rate: metrics.avg_heart_rate,
+          source: provider
+        }, { onConflict: 'profile_id, date' });
+
+      if (upsertError) {
+        console.error('Error saving metrics:', upsertError);
+        return NextResponse.json({ error: 'Failed to save metrics' }, { status: 500 });
+      }
+
+      // Update last synced at
+      await supabaseAdmin
+        .from('device_connections')
+        .update({ last_synced_at: new Date().toISOString() })
+        .eq('profile_id', profileId)
+        .eq('provider', provider);
+
+      // Award Gamification XP
+      let xpToAward = 0;
+      if (metrics.steps && metrics.steps >= 10000) xpToAward += 50;
+      if (metrics.active_minutes && metrics.active_minutes >= 30) xpToAward += 50;
+
+      if (xpToAward > 0 && profile) {
         await supabaseAdmin
           .from('patient_profiles')
-          .update({ xp: profile.xp + xpToAward })
+          .update({ xp: (profile.xp || 0) + xpToAward })
           .eq('id', profileId);
       }
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, alertTriggered: !!triggeredAlert });
 
   } catch (err: any) {
     console.error('Webhook error:', err);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
+

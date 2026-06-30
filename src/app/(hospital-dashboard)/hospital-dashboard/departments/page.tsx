@@ -32,11 +32,17 @@ export default async function HospitalDepartmentsPage() {
       </div>
 
       {departments.length === 0 ? (
-        <Card className="flex flex-col items-center justify-center p-12 text-center">
-          <Users className="h-12 w-12 text-muted-foreground mb-4 opacity-20" />
-          <h3 className="text-lg font-semibold">No Departments Found</h3>
-          <p className="text-muted-foreground max-w-sm mt-2">
-            Departments are created automatically when you assign doctors to them in the Roster.
+        <Card className="flex flex-col items-center justify-center p-8 text-center border-dashed border-2 shadow-none">
+          <div className="relative w-64 h-48 rounded-xl overflow-hidden mb-6">
+            <img 
+              src="/images/hospital_departments_empty.png" 
+              alt="Empty Departments" 
+              className="object-cover w-full h-full opacity-90"
+            />
+          </div>
+          <h3 className="text-xl font-semibold text-foreground">No Active Departments</h3>
+          <p className="text-muted-foreground max-w-md mt-2 text-sm">
+            Departments are created automatically when you assign doctors to them in the Roster. Head over to the Doctors Roster to start adding your staff!
           </p>
         </Card>
       ) : (

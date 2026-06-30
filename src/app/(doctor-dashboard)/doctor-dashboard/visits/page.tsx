@@ -7,7 +7,7 @@ import {
   Stethoscope, Save, Pill, CheckCircle2, 
   X, AlertCircle, Clock 
 } from 'lucide-react';
-import { getDoctorVisits, createVisitRecord } from '@/app/actions/doctorDashboard';
+import { getDoctorVisits, createVisitRecord, getDiagnosticCenters } from '@/app/actions/doctorDashboard';
 import { AIScribe } from './AIScribe';
 
 export default function DoctorVisitsPage() {
@@ -33,7 +33,8 @@ export default function DoctorVisitsPage() {
   const [prescriptions, setPrescriptions] = useState([{ name: '', dosage: '', frequency: '', duration: '' }]);
   
   // Tests State
-  const [tests, setTests] = useState([{ name: '', type: '', notes: '' }]);
+  const [tests, setTests] = useState([{ name: '', type: '', notes: '', centerId: '' }]);
+  const [diagnosticCenters, setDiagnosticCenters] = useState<any[]>([]);
 
   useEffect(() => {
     fetchData();
@@ -41,11 +42,15 @@ export default function DoctorVisitsPage() {
 
   const fetchData = async () => {
     setLoading(true);
-    const res = await getDoctorVisits();
+    const [res, centers] = await Promise.all([
+      getDoctorVisits(),
+      getDiagnosticCenters()
+    ]);
     if (res.success) {
       setVisits(res.visits || []);
       setPatients(res.patients || []);
     }
+    setDiagnosticCenters(centers || []);
     setLoading(false);
   };
 
@@ -66,7 +71,7 @@ export default function DoctorVisitsPage() {
   };
 
   const handleAddTest = () => {
-    setTests([...tests, { name: '', type: '', notes: '' }]);
+    setTests([...tests, { name: '', type: '', notes: '', centerId: '' }]);
   };
 
   const handleUpdateTest = (index: number, field: string, value: string) => {
@@ -119,7 +124,7 @@ export default function DoctorVisitsPage() {
     setRawTranscript('');
     setAiStructuredNotes(null);
     setPrescriptions([{ name: '', dosage: '', frequency: '', duration: '' }]);
-    setTests([{ name: '', type: '', notes: '' }]);
+    setTests([{ name: '', type: '', notes: '', centerId: '' }]);
   };
 
   const filteredVisits = visits.filter(v => 
@@ -359,6 +364,18 @@ export default function DoctorVisitsPage() {
                           onChange={(e) => handleUpdateTest(idx, 'notes', e.target.value)}
                           className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm"
                         />
+                      </div>
+                      <div className="flex-1 min-w-[150px]">
+                        <select
+                          value={t.centerId || ''}
+                          onChange={(e) => handleUpdateTest(idx, 'centerId', e.target.value)}
+                          className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm bg-white"
+                        >
+                          <option value="">Assign Center (Optional)</option>
+                          {diagnosticCenters.map(dc => (
+                            <option key={dc.id} value={dc.id}>{dc.name} ({dc.city})</option>
+                          ))}
+                        </select>
                       </div>
                       {tests.length > 1 && (
                         <button
