@@ -5,9 +5,10 @@ import { createClient } from '@/lib/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Package, CheckCircle, Clock, Pill } from 'lucide-react';
+import { Loader2, Package, CheckCircle, Pill, CreditCard, Store, QrCode } from 'lucide-react';
 import { RatingDialog } from '@/components/dashboard/RatingDialog';
 import { toast } from 'sonner';
+import { processPharmacyPayment, setPayAtPickup } from '@/app/actions/payments';
 
 type PharmacyOrder = {
   id: string;
@@ -16,6 +17,9 @@ type PharmacyOrder = {
   status: string;
   billing_amount: number | null;
   pharmacist_notes: string | null;
+  is_paid: boolean;
+  payment_method: string | null;
+  pickup_pin: string | null;
   created_at: string;
   pharmacies: {
     name: string;
@@ -31,6 +35,7 @@ export default function PatientPharmacyPage() {
   const supabase = createClient();
   const [orders, setOrders] = useState<PharmacyOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [processingPayment, setProcessingPayment] = useState<string | null>(null);
 
   useEffect(() => {
     fetchOrders();
@@ -65,7 +70,7 @@ export default function PatientPharmacyPage() {
       const { data, error } = await supabase
         .from('pharmacy_orders')
         .select(`
-          id, status, billing_amount, pharmacist_notes, created_at,
+          id, status, billing_amount, pharmacist_notes, is_paid, payment_method, pickup_pin, created_at,
           pharmacies (name, address),
           patient_profiles (first_name, last_name)
         `)
@@ -93,6 +98,40 @@ export default function PatientPharmacyPage() {
     }
   };
 
+  const handlePayNow = async (orderId: string) => {
+    setProcessingPayment(orderId);
+    try {
+      const res = await processPharmacyPayment(orderId);
+      if (res.success) {
+        toast.success('Payment successful!');
+        fetchOrders();
+      } else {
+        toast.error(res.error || 'Payment failed');
+      }
+    } catch (e: any) {
+      toast.error(e.message || 'Payment error');
+    } finally {
+      setProcessingPayment(null);
+    }
+  };
+
+  const handlePayAtPickup = async (orderId: string) => {
+    setProcessingPayment(orderId);
+    try {
+      const res = await setPayAtPickup(orderId);
+      if (res.success) {
+        toast.success('Selected Pay at Pickup!');
+        fetchOrders();
+      } else {
+        toast.error(res.error || 'Failed to update payment method');
+      }
+    } catch (e: any) {
+      toast.error(e.message || 'Error updating payment method');
+    } finally {
+      setProcessingPayment(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -108,7 +147,7 @@ export default function PatientPharmacyPage() {
           <Pill className="w-8 h-8 text-primary" />
           Pharmacy Orders
         </h1>
-        <p className="text-muted-foreground mt-1">Track prescriptions sent to pharmacies by your doctors.</p>
+        <p className="text-muted-foreground mt-1">Track prescriptions sent to pharmacies and manage collections.</p>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
@@ -132,18 +171,24 @@ export default function PatientPharmacyPage() {
                     {order.pharmacies?.name} - {order.pharmacies?.address}
                   </CardDescription>
                 </div>
-                <Badge variant={
-                  order.status === 'pending_patient_approval' ? 'outline' : 
-                  order.status === 'ready_for_pickup' ? 'default' : 'secondary'
-                }>
-                  {order.status.replace(/_/g, ' ').toUpperCase()}
-                </Badge>
+                <div className="flex flex-col items-end gap-1">
+                  <Badge variant={
+                    order.status === 'pending_patient_approval' ? 'outline' : 
+                    order.status === 'ready_for_pickup' ? 'default' : 'secondary'
+                  }>
+                    {order.status.replace(/_/g, ' ').toUpperCase()}
+                  </Badge>
+                  {order.is_paid && <Badge variant="default" className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">PAID</Badge>}
+                  {!order.is_paid && order.payment_method === 'pay_at_pickup' && <Badge variant="outline" className="text-amber-600 border-amber-200 bg-amber-50">PAY AT PICKUP</Badge>}
+                </div>
               </div>
             </CardHeader>
             <CardContent className="flex-1 space-y-4">
-              <div className="text-sm bg-muted/30 p-3 rounded-lg whitespace-pre-wrap">
-                {order.pharmacist_notes}
-              </div>
+              {order.pharmacist_notes && (
+                <div className="text-sm bg-muted/30 p-3 rounded-lg whitespace-pre-wrap">
+                  {order.pharmacist_notes}
+                </div>
+              )}
               {order.billing_amount && (
                 <div className="p-3 bg-primary/5 text-primary rounded-lg flex items-center justify-between">
                   <span className="font-medium">Total Bill:</span>
@@ -152,10 +197,27 @@ export default function PatientPharmacyPage() {
                   </span>
                 </div>
               )}
+              
+              {/* Pickup PIN Display */}
+              {order.status === 'ready_for_pickup' && order.pickup_pin && (
+                <div className="mt-4 p-4 bg-emerald-50 border border-emerald-100 rounded-xl flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-emerald-800">Secure Pickup PIN</p>
+                    <p className="text-xs text-emerald-600 mt-0.5">Show this PIN at the counter to collect</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="bg-white px-3 py-1.5 rounded-lg border border-emerald-200 font-mono text-2xl font-bold tracking-widest text-emerald-700 shadow-sm">
+                      {order.pickup_pin}
+                    </div>
+                    <QrCode className="w-8 h-8 text-emerald-600 opacity-80" />
+                  </div>
+                </div>
+              )}
             </CardContent>
-            <CardFooter className="pt-0 flex gap-2">
+            
+            <CardFooter className="pt-0 flex flex-col gap-2">
               {order.status === 'pending_patient_approval' && (
-                <>
+                <div className="flex gap-2 w-full">
                   <Button 
                     className="flex-1"
                     onClick={() => handleUpdateStatus(order.id, 'sent_to_pharmacy')}
@@ -169,17 +231,32 @@ export default function PatientPharmacyPage() {
                   >
                     Cancel
                   </Button>
-                </>
+                </div>
               )}
 
-              {order.status === 'ready_for_pickup' && (
-                <Button 
-                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
-                  onClick={() => handleUpdateStatus(order.id, 'completed')}
-                >
-                  <CheckCircle className="w-4 h-4 mr-2" /> Mark as Collected
-                </Button>
+              {/* Payment UI for Processing */}
+              {order.status === 'processing' && order.billing_amount && !order.is_paid && order.payment_method !== 'pay_at_pickup' && (
+                <div className="flex gap-2 w-full mt-2">
+                  <Button 
+                    className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white"
+                    onClick={() => handlePayNow(order.id)}
+                    disabled={processingPayment === order.id}
+                  >
+                    {processingPayment === order.id ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CreditCard className="w-4 h-4 mr-2" />}
+                    Pay Now
+                  </Button>
+                  <Button 
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => handlePayAtPickup(order.id)}
+                    disabled={processingPayment === order.id}
+                  >
+                    <Store className="w-4 h-4 mr-2" />
+                    Pay at Pickup
+                  </Button>
+                </div>
               )}
+
               {order.status === 'completed' && order.pharmacy_id && (
                 <div className="w-full">
                   <RatingDialog

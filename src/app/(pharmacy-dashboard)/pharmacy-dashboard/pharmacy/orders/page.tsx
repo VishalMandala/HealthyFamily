@@ -6,10 +6,12 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Loader2, Package, CheckCircle, Clock, AlertCircle, Inbox, FileText, Bell, Star, Truck, Check, X } from 'lucide-react';
+import { Loader2, Package, CheckCircle, Clock, Inbox, FileText, Bell, Star, Check, X, ShieldCheck } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { generatePickupPin, processInventoryDeduction } from '@/app/actions/pharmacyInventory';
 
 type PharmacyOrder = {
   id: string;
@@ -17,6 +19,9 @@ type PharmacyOrder = {
   status: string;
   billing_amount: number | null;
   pharmacist_notes: string | null;
+  is_paid: boolean;
+  payment_method: string | null;
+  pickup_pin: string | null;
   created_at: string;
   patient_profiles: {
     first_name: string;
@@ -33,12 +38,17 @@ export default function PharmacyOrdersPage() {
   const [totalRatings, setTotalRatings] = useState(0);
   const [editingBillingId, setEditingBillingId] = useState<string | null>(null);
   const [billingAmount, setBillingAmount] = useState<string>('');
+  
+  // PIN Verification State
+  const [verifyingOrder, setVerifyingOrder] = useState<PharmacyOrder | null>(null);
+  const [pinInput, setPinInput] = useState('');
+  const [verifying, setVerifying] = useState(false);
+
   const { isSupported, isSubscribed, subscribeToPush, loading: pushLoading } = usePushNotifications();
 
   useEffect(() => {
     fetchOrders();
 
-    // Subscribe to realtime updates
     const channel = supabase
       .channel('pharmacy_orders_changes')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pharmacy_orders' }, () => {
@@ -52,19 +62,6 @@ export default function PharmacyOrdersPage() {
   }, [supabase]);
 
   async function fetchOrders() {
-    // Assuming RLS policy restricts this to the staff's assigned pharmacy
-    const { data, error } = await supabase
-      .from('pharmacy_orders')
-      .select(`
-        id, status, billing_amount, pharmacist_notes, created_at, patient_profile_id,
-        patient_profiles (first_name, last_name, family_id)
-      `)
-      .order('created_at', { ascending: false });
-      
-    if (data) {
-      setOrders(data as any);
-    }
-    // Get the staff's pharmacy_id
     const { data: userData } = await supabase.auth.getUser();
     if (userData?.user) {
       const { data: staffData } = await supabase
@@ -74,6 +71,17 @@ export default function PharmacyOrdersPage() {
         .single();
         
       if (staffData?.pharmacy_id) {
+        const { data, error } = await supabase
+          .from('pharmacy_orders')
+          .select(`
+            id, status, billing_amount, pharmacist_notes, is_paid, payment_method, pickup_pin, created_at, patient_profile_id,
+            patient_profiles (first_name, last_name, family_id)
+          `)
+          .eq('pharmacy_id', staffData.pharmacy_id)
+          .order('created_at', { ascending: false });
+          
+        if (data) setOrders(data as any);
+
         const { data: ratingData } = await supabase
           .from('ratings')
           .select('rating')
@@ -87,11 +95,22 @@ export default function PharmacyOrdersPage() {
         }
       }
     }
-
     setLoading(false);
   }
 
   const handleUpdateStatus = async (orderId: string, newStatus: string, familyId?: string, patientName?: string) => {
+    let pinGenerated = false;
+
+    // Generate PIN when marking as ready
+    if (newStatus === 'ready_for_pickup') {
+      const res = await generatePickupPin(orderId);
+      if (!res.success) {
+        toast.error('Failed to generate secure PIN');
+        return;
+      }
+      pinGenerated = true;
+    }
+
     const { error } = await supabase
       .from('pharmacy_orders')
       .update({ status: newStatus })
@@ -103,7 +122,7 @@ export default function PharmacyOrdersPage() {
       toast.success(`Order marked as ${newStatus.replace(/_/g, ' ')}`);
       fetchOrders();
       
-      // Trigger push notification if familyId is provided
+      // Send notification
       if (familyId) {
         let title = 'Prescription Update';
         let body = `Your prescription status is now ${newStatus.replace(/_/g, ' ')}`;
@@ -113,16 +132,10 @@ export default function PharmacyOrdersPage() {
           body = `The pharmacy is now processing ${patientName}'s prescription.`;
         } else if (newStatus === 'ready_for_pickup') {
           title = 'Prescription Ready!';
-          body = `${patientName}'s prescription is ready for pickup!`;
+          body = `${patientName}'s prescription is ready for pickup! Check your dashboard for the Pickup PIN.`;
         } else if (newStatus === 'completed') {
           title = 'Prescription Collected';
           body = `${patientName}'s prescription has been marked as collected.`;
-        } else if (newStatus === 'out_for_delivery') {
-          title = 'Prescription Out for Delivery';
-          body = `${patientName}'s prescription is out for delivery!`;
-        } else if (newStatus === 'delivered') {
-          title = 'Prescription Delivered';
-          body = `${patientName}'s prescription has been delivered.`;
         }
         
         fetch('/api/push/send', {
@@ -132,11 +145,42 @@ export default function PharmacyOrdersPage() {
             familyId,
             title,
             body,
-            url: '/dashboard/prescriptions'
+            url: '/dashboard/pharmacy'
           })
         }).catch(console.error);
       }
     }
+  };
+
+  const handleVerifyAndComplete = async () => {
+    if (!verifyingOrder) return;
+    
+    setVerifying(true);
+    
+    // Verify PIN
+    if (pinInput !== verifyingOrder.pickup_pin && verifyingOrder.pickup_pin !== null) {
+      toast.error('Invalid PIN');
+      setVerifying(false);
+      return;
+    }
+
+    // Deduct Inventory
+    const invRes = await processInventoryDeduction(verifyingOrder.id);
+    if (invRes.success && invRes.alerts && invRes.alerts.length > 0) {
+      invRes.alerts.forEach((alert: string) => toast.warning(alert, { duration: 8000 }));
+    }
+
+    // Complete Order
+    await handleUpdateStatus(
+      verifyingOrder.id, 
+      'completed', 
+      verifyingOrder.patient_profiles?.family_id, 
+      verifyingOrder.patient_profiles?.first_name
+    );
+
+    setVerifyingOrder(null);
+    setPinInput('');
+    setVerifying(false);
   };
 
   const handleUpdateBilling = async (orderId: string) => {
@@ -164,16 +208,9 @@ export default function PharmacyOrdersPage() {
     const steps = [
       { id: 'sent_to_pharmacy', label: 'Received' },
       { id: 'processing', label: 'Processing' },
-      { id: 'ready_for_pickup', label: 'Ready' }
+      { id: 'ready_for_pickup', label: 'Ready' },
+      { id: 'completed', label: 'Collected' }
     ];
-    
-    // Adjust timeline if delivery
-    if (status === 'out_for_delivery' || status === 'delivered') {
-      steps[2] = { id: 'out_for_delivery', label: 'Delivery' };
-      steps.push({ id: 'delivered', label: 'Delivered' });
-    } else {
-      steps.push({ id: 'completed', label: 'Collected' });
-    }
 
     const currentIndex = steps.findIndex(s => s.id === status);
     
@@ -223,7 +260,7 @@ export default function PharmacyOrdersPage() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">Incoming Prescriptions</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">Click & Collect Orders</h1>
             {totalRatings > 0 && (
               <div className="flex items-center text-sm font-medium text-amber-600 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
                 <Star className="w-3.5 h-3.5 mr-1 fill-amber-500 text-amber-500" />
@@ -231,7 +268,7 @@ export default function PharmacyOrdersPage() {
               </div>
             )}
           </div>
-          <p className="text-muted-foreground mt-1">Manage prescription orders sent directly from doctors.</p>
+          <p className="text-muted-foreground mt-1">Manage Click & Collect prescriptions. Fulfill and verify via PIN.</p>
         </div>
         {isSupported && !isSubscribed && (
           <Button 
@@ -254,8 +291,6 @@ export default function PharmacyOrdersPage() {
             <div className={`absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r 
               ${order.status === 'processing' ? 'from-amber-400 to-amber-600' : 
                 order.status === 'ready_for_pickup' ? 'from-emerald-400 to-emerald-600' : 
-                order.status === 'out_for_delivery' ? 'from-purple-400 to-purple-600' :
-                order.status === 'delivered' ? 'from-blue-400 to-blue-600' :
                 order.status === 'completed' ? 'from-blue-400 to-blue-600' :
                 'from-slate-400 to-slate-600'}`} 
             />
@@ -270,13 +305,16 @@ export default function PharmacyOrdersPage() {
                     {new Date(order.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
                   </CardDescription>
                 </div>
-                <Badge variant={
-                  order.status === 'processing' ? 'default' : 
-                  order.status === 'ready_for_pickup' ? 'secondary' : 
-                  order.status === 'out_for_delivery' ? 'default' : 'outline'
-                } className="shrink-0 ml-2 uppercase tracking-wide text-[10px]">
-                  {order.status.replace(/_/g, ' ')}
-                </Badge>
+                <div className="flex flex-col items-end gap-1">
+                  <Badge variant={
+                    order.status === 'processing' ? 'default' : 
+                    order.status === 'ready_for_pickup' ? 'secondary' : 'outline'
+                  } className="shrink-0 uppercase tracking-wide text-[10px]">
+                    {order.status.replace(/_/g, ' ')}
+                  </Badge>
+                  {order.is_paid && <Badge variant="default" className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 text-[10px]">PAID ONLINE</Badge>}
+                  {!order.is_paid && order.payment_method === 'pay_at_pickup' && <Badge variant="outline" className="text-amber-600 border-amber-200 bg-amber-50 text-[10px]">PAY AT PICKUP</Badge>}
+                </div>
               </div>
               <div className="pt-2">
                 {renderStatusTimeline(order.status)}
@@ -347,38 +385,23 @@ export default function PharmacyOrdersPage() {
                       Set Billing Amount
                     </Button>
                   )}
-                  <div className="flex gap-2">
+                  {order.billing_amount !== null && (
                     <Button 
-                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-transform active:scale-[0.98]"
+                      className="w-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-transform active:scale-[0.98]"
                       onClick={() => handleUpdateStatus(order.id, 'ready_for_pickup', order.patient_profiles?.family_id, order.patient_profiles?.first_name)}
                     >
-                      <Package className="w-4 h-4 mr-2" /> Ready
+                      <Package className="w-4 h-4 mr-2" /> Mark Ready for Pickup
                     </Button>
-                    <Button 
-                      className="flex-1 bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition-transform active:scale-[0.98]"
-                      onClick={() => handleUpdateStatus(order.id, 'out_for_delivery', order.patient_profiles?.family_id, order.patient_profiles?.first_name)}
-                    >
-                      <Truck className="w-4 h-4 mr-2" /> Delivery
-                    </Button>
-                  </div>
+                  )}
                 </div>
               )}
 
               {order.status === 'ready_for_pickup' && (
                 <Button 
                   className="w-full bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-transform active:scale-[0.98]"
-                  onClick={() => handleUpdateStatus(order.id, 'completed', order.patient_profiles?.family_id, order.patient_profiles?.first_name)}
+                  onClick={() => setVerifyingOrder(order)}
                 >
-                  <CheckCircle className="w-4 h-4 mr-2" /> Confirm Collected
-                </Button>
-              )}
-
-              {order.status === 'out_for_delivery' && (
-                <Button 
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-transform active:scale-[0.98]"
-                  onClick={() => handleUpdateStatus(order.id, 'delivered', order.patient_profiles?.family_id, order.patient_profiles?.first_name)}
-                >
-                  <CheckCircle className="w-4 h-4 mr-2" /> Mark Delivered
+                  <ShieldCheck className="w-4 h-4 mr-2" /> Verify PIN & Collect
                 </Button>
               )}
             </CardFooter>
@@ -399,6 +422,52 @@ export default function PharmacyOrdersPage() {
           </motion.div>
         )}
       </motion.div>
+
+      {/* PIN Verification Modal */}
+      <Dialog open={!!verifyingOrder} onOpenChange={(open) => !open && setVerifyingOrder(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Verify Collection PIN</DialogTitle>
+            <DialogDescription>
+              Ask the patient for the 4-digit PIN shown on their dashboard.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="flex flex-col items-center justify-center py-6 space-y-4">
+            {!verifyingOrder?.is_paid && verifyingOrder?.payment_method === 'pay_at_pickup' && (
+              <div className="bg-amber-50 text-amber-800 px-4 py-2 rounded-lg text-sm font-medium w-full text-center border border-amber-200">
+                Collect ₹{verifyingOrder.billing_amount} from the patient before handing over the medicine.
+              </div>
+            )}
+            {verifyingOrder?.is_paid && (
+              <div className="bg-emerald-50 text-emerald-800 px-4 py-2 rounded-lg text-sm font-medium w-full text-center border border-emerald-200">
+                Order is prepaid online. No collection needed.
+              </div>
+            )}
+
+            <Input
+              type="text"
+              maxLength={4}
+              placeholder="0000"
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value.replace(/\D/g, ''))}
+              className="text-center text-4xl tracking-[1em] font-mono h-20 w-64"
+            />
+          </div>
+
+          <DialogFooter className="sm:justify-between">
+            <Button variant="ghost" onClick={() => setVerifyingOrder(null)}>Cancel</Button>
+            <Button 
+              onClick={handleVerifyAndComplete} 
+              disabled={pinInput.length !== 4 || verifying}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white"
+            >
+              {verifying && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Verify & Complete Order
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

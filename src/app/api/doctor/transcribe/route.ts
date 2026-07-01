@@ -1,33 +1,93 @@
 import { NextResponse } from 'next/server';
+import { GoogleGenAI, Type, Schema } from '@google/genai';
+
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+const transcribeSchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    reason: { type: Type.STRING, description: "The patient's chief complaint or reason for visit" },
+    diagnosis: { type: Type.STRING, description: "The diagnosed condition" },
+    notes: { type: Type.STRING, description: "Detailed clinical notes in SOAP format (Subjective, Objective, Assessment, Plan)" },
+    prescriptions: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          name: { type: Type.STRING },
+          dosage: { type: Type.STRING },
+          frequency: { type: Type.STRING },
+          duration: { type: Type.STRING }
+        },
+        required: ["name", "dosage", "frequency", "duration"]
+      }
+    },
+    tests: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          name: { type: Type.STRING },
+          type: { type: Type.STRING },
+          notes: { type: Type.STRING }
+        },
+        required: ["name", "type", "notes"]
+      }
+    }
+  },
+  required: ["reason", "diagnosis", "notes", "prescriptions", "tests"]
+};
 
 export async function POST(req: Request) {
   try {
-    const { audioData } = await req.json();
+    const { audioData, mimeType } = await req.json();
 
-    // In a real application, we would pass the audio to an AI model like OpenAI's Whisper
-    // followed by GPT-4 for structuring the clinical notes into a SOAP format.
-    
-    // Simulate a network delay of 2.5 seconds to feel realistic
-    await new Promise((resolve) => setTimeout(resolve, 2500));
+    if (!audioData) {
+      return NextResponse.json({ success: false, error: "No audio data provided" }, { status: 400 });
+    }
 
-    // Simulated structured output from AI
-    const simulatedStructuredNotes = {
-      reason: "Patient reports persistent dry cough for the last 4 days accompanied by low-grade fever.",
-      diagnosis: "Acute Bronchitis (Suspected Viral)",
-      notes: "Vitals: BP 120/80, HR 85 bpm, Temp 99.8°F. Patient appears fatigued but well-hydrated. Lungs are clear to auscultation bilaterally, with slight wheezing on forced expiration.",
-      prescriptions: [
-        { name: "Dextromethorphan (Cough Suppressant)", dosage: "10ml", frequency: "Every 6 hours as needed", duration: "5 days" },
-        { name: "Paracetamol", dosage: "500mg", frequency: "Every 8 hours as needed for fever", duration: "3 days" }
+    // audioData arrives as a data URL: "data:audio/webm;base64,....."
+    // We need to strip the prefix to get the raw base64 string
+    const base64String = audioData.includes('base64,') ? audioData.split('base64,')[1] : audioData;
+    const finalMimeType = mimeType || 'audio/webm';
+
+    const prompt = `
+      You are an expert medical AI scribe.
+      Listen to the following audio recording of a consultation between a doctor and a patient.
+      Transcribe the conversation, extract the medical entities, and output structured clinical notes.
+      Ensure the notes are organized in a standard SOAP format (Subjective, Objective, Assessment, Plan).
+      Extract any mentioned medications into the prescriptions array, and any ordered tests into the tests array.
+      If the audio is silent or irrelevant, return empty but valid structured data.
+    `;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-1.5-flash',
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: prompt },
+            {
+              inlineData: {
+                data: base64String,
+                mimeType: finalMimeType
+              }
+            }
+          ]
+        }
       ],
-      tests: [
-        { name: "Complete Blood Count (CBC)", type: "Blood", notes: "Check for elevated WBCs" },
-        { name: "Chest X-Ray", type: "Imaging", notes: "Rule out pneumonia if symptoms persist beyond 7 days" }
-      ]
-    };
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: transcribeSchema,
+        temperature: 0.1,
+      }
+    });
+
+    const structuredNotes = JSON.parse(response.text || '{}');
 
     return NextResponse.json({
       success: true,
-      structuredNotes: simulatedStructuredNotes
+      structuredNotes
     });
   } catch (error: any) {
     console.error('Transcription error:', error);

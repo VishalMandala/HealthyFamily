@@ -55,3 +55,58 @@ export async function processMockPayment(appointmentId: string) {
   
   return { success: true, paymentId };
 }
+
+export async function processPharmacyPayment(orderId: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    throw new Error('Not authenticated');
+  }
+
+  // Simulate payment processing delay
+  await new Promise(resolve => setTimeout(resolve, 2000));
+
+  const paymentId = 'mock_pharmacy_txn_' + Math.random().toString(36).substring(7);
+
+  const { error } = await supabase
+    .from('pharmacy_orders')
+    .update({ 
+      is_paid: true,
+      payment_method: 'online',
+      payment_id: paymentId
+    })
+    .eq('id', orderId);
+
+  if (error) {
+    return { success: false, error: 'Payment processing failed' };
+  }
+
+  revalidatePath('/dashboard/pharmacy');
+  
+  return { success: true, paymentId };
+}
+
+export async function setPayAtPickup(orderId: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    throw new Error('Not authenticated');
+  }
+
+  const { error } = await supabase
+    .from('pharmacy_orders')
+    .update({ 
+      payment_method: 'pay_at_pickup'
+    })
+    .eq('id', orderId);
+
+  if (error) {
+    return { success: false, error: 'Failed to set payment method' };
+  }
+
+  revalidatePath('/dashboard/pharmacy');
+  
+  return { success: true };
+}

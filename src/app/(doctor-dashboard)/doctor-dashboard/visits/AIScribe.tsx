@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Mic, Square, Loader2, Sparkles, CheckCircle2 } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Mic, Square, Loader2, Sparkles, CheckCircle2, Upload } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface AIScribeProps {
@@ -11,8 +11,11 @@ interface AIScribeProps {
 export function AIScribe({ onTranscriptionComplete }: AIScribeProps) {
   const [status, setStatus] = useState<'idle' | 'recording' | 'processing' | 'success' | 'error'>('idle');
   const [timer, setTimer] = useState(0);
+  
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Simulated recording timer
   React.useEffect(() => {
     let interval: NodeJS.Timeout;
     if (status === 'recording') {
@@ -29,34 +32,78 @@ export function AIScribe({ onTranscriptionComplete }: AIScribeProps) {
     return `${m}:${s}`;
   };
 
-  const startRecording = () => {
-    setStatus('recording');
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      chunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+
+      mediaRecorder.onstop = async () => {
+        const audioBlob = new Blob(chunksRef.current, { type: 'audio/webm' });
+        await processAudio(audioBlob);
+        
+        // Stop all tracks to release microphone
+        stream.getTracks().forEach(track => track.stop());
+      };
+
+      mediaRecorder.start();
+      setStatus('recording');
+    } catch (err) {
+      console.error('Error accessing microphone:', err);
+      alert('Could not access microphone. Please use the upload fallback.');
+    }
   };
 
-  const stopRecording = async () => {
-    setStatus('processing');
-    
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && status === 'recording') {
+      mediaRecorderRef.current.stop();
+      setStatus('processing');
+    }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setStatus('processing');
+      await processAudio(file);
+    }
+  };
+
+  const processAudio = async (blobOrFile: Blob | File) => {
     try {
-      // Simulate API call to the AI transcriber service
-      const res = await fetch('/api/doctor/transcribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audioData: 'simulated_audio_base64_string' })
-      });
-      
-      const data = await res.json();
-      
-      if (data.success) {
-        setStatus('success');
-        onTranscriptionComplete(data.structuredNotes);
+      const reader = new FileReader();
+      reader.readAsDataURL(blobOrFile);
+      reader.onloadend = async () => {
+        const base64data = reader.result as string;
+        // base64data is in format "data:audio/webm;base64,....."
         
-        // Reset after 3 seconds
-        setTimeout(() => setStatus('idle'), 3000);
-      } else {
-        setStatus('error');
-        setTimeout(() => setStatus('idle'), 3000);
-      }
+        const res = await fetch('/api/doctor/transcribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            audioData: base64data,
+            mimeType: blobOrFile.type || 'audio/webm' 
+          })
+        });
+        
+        const data = await res.json();
+        if (data.success) {
+          setStatus('success');
+          onTranscriptionComplete(data.structuredNotes);
+          setTimeout(() => setStatus('idle'), 3000);
+        } else {
+          console.error(data.error);
+          setStatus('error');
+          setTimeout(() => setStatus('idle'), 3000);
+        }
+      };
     } catch (e) {
+      console.error(e);
       setStatus('error');
       setTimeout(() => setStatus('idle'), 3000);
     }
@@ -82,17 +129,35 @@ export function AIScribe({ onTranscriptionComplete }: AIScribeProps) {
         <div className="flex items-center gap-4">
           <AnimatePresence mode="wait">
             {status === 'idle' && (
-              <motion.button
+              <motion.div
                 key="idle"
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.9 }}
-                onClick={startRecording}
-                className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-full font-medium transition-all shadow-md"
+                className="flex items-center gap-3"
               >
-                <Mic className="w-4 h-4" />
-                Start Recording
-              </motion.button>
+                <button
+                  onClick={startRecording}
+                  className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-full font-medium transition-all shadow-md"
+                >
+                  <Mic className="w-4 h-4" />
+                  Start Recording
+                </button>
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex items-center gap-2 bg-white hover:bg-gray-50 text-indigo-700 border border-indigo-200 px-4 py-2.5 rounded-full font-medium transition-all shadow-sm"
+                  title="Upload Audio File (Fallback)"
+                >
+                  <Upload className="w-4 h-4" />
+                </button>
+                <input 
+                  type="file" 
+                  accept="audio/*" 
+                  ref={fileInputRef} 
+                  onChange={handleFileUpload} 
+                  className="hidden" 
+                />
+              </motion.div>
             )}
 
             {status === 'recording' && (

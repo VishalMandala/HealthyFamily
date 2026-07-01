@@ -20,6 +20,7 @@ import { format } from 'date-fns';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
 import { parseDocumentWithAI } from '@/app/actions/ai-parsing';
+import HealthTimeline from './HealthTimeline';
 
 export default function VaultPage() {
   const { profiles } = useProfileStore();
@@ -471,6 +472,11 @@ export default function VaultPage() {
           </button>
         ))}
       </div>
+
+      {/* Visual Health Timelines */}
+      {currentProfileId && (
+        <HealthTimeline profileId={currentProfileId} />
+      )}
 
       {/* Documents */}
       {filtered.length > 0 ? (

@@ -1,5 +1,18 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { GoogleGenAI, Type, Schema } from '@google/genai';
+
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+const trendSchema: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    trendDetected: { type: Type.BOOLEAN, description: "Whether a statistically significant concerning or positive trend is detected" },
+    insight: { type: Type.STRING, description: "The proactive insight message for the user" },
+    alertLevel: { type: Type.STRING, description: "Level of alert: 'info', 'warning', 'critical'" }
+  },
+  required: ["trendDetected", "insight", "alertLevel"]
+};
 
 // Helper to resolve user_id for a patient profile in the family
 async function findUserIdForProfile(supabaseAdmin: any, profileId: string) {
@@ -155,6 +168,54 @@ export async function POST(req: Request) {
           .from('patient_profiles')
           .update({ xp: (profile.xp || 0) + xpToAward })
           .eq('id', profileId);
+      }
+
+      // Proactive AI Companion Trend Detection
+      try {
+        const { data: historicalData } = await supabaseAdmin
+          .from('fitness_daily')
+          .select('date, steps, active_minutes, avg_heart_rate, resting_heart_rate')
+          .eq('profile_id', profileId)
+          .order('date', { ascending: false })
+          .limit(7);
+
+        if (historicalData && historicalData.length >= 3) {
+          const prompt = `
+            You are the HealthyFamily Proactive AI Companion.
+            Analyze the following recent fitness metrics for ${profile?.first_name || 'the patient'}.
+            Look for concerning trends like a consistently elevating resting heart rate or sharply declining activity over several days.
+            If a significant trend is found, provide a gentle, empathetic proactive insight and suggest a checkup or behavior change.
+            Metrics (newest to oldest):
+            ${JSON.stringify(historicalData, null, 2)}
+          `;
+
+          const aiResponse = await ai.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            config: {
+              responseMimeType: 'application/json',
+              responseSchema: trendSchema,
+              temperature: 0.1
+            }
+          });
+
+          const insightResult = JSON.parse(aiResponse.text || '{}');
+          if (insightResult.trendDetected && insightResult.insight) {
+            const recipientUserId = await findUserIdForProfile(supabaseAdmin, profileId);
+            if (recipientUserId) {
+              await supabaseAdmin.from('notifications').insert({
+                family_id: profile?.family_id,
+                type: insightResult.alertLevel === 'critical' ? 'critical' : 'insight',
+                title: '✨ AI Health Insight',
+                message: insightResult.insight,
+                is_read: false,
+                action_url: '/intelligence'
+              });
+            }
+          }
+        }
+      } catch (aiErr) {
+        console.error('Proactive AI failed:', aiErr);
       }
     }
 

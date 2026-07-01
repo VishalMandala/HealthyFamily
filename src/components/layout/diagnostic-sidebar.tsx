@@ -7,13 +7,15 @@ import {
   TestTube,
   FileText,
   Settings,
-  Users
+  Users,
+  Truck
 } from 'lucide-react';
 
 const navigation = [
   { name: 'Dashboard', href: '/diagnostic-dashboard', icon: LayoutDashboard },
   { name: 'Appointments', href: '/diagnostic-dashboard/appointments', icon: Users },
   { name: 'Lab Tests', href: '/diagnostic-dashboard/tests', icon: TestTube },
+  { name: 'Phlebotomist Route', href: '/diagnostic-dashboard/phlebotomy', icon: Truck },
   { name: 'Reports', href: '/diagnostic-dashboard/reports', icon: FileText },
   { name: 'Settings', href: '/diagnostic-dashboard/settings', icon: Settings },
 ];
