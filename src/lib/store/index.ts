@@ -295,7 +295,7 @@ interface ProfileState {
   selectedProfileId: string | null;
   initialized: boolean;
   initialize: () => Promise<void>;
-  addProfile: (profile: Omit<PatientProfile, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  addProfile: (profile: Omit<PatientProfile, 'id' | 'createdAt' | 'updatedAt'>) => Promise<string | null>;
   updateProfile: (id: string, updates: Partial<PatientProfile>) => Promise<void>;
   deleteProfile: (id: string) => Promise<void>;
   selectProfile: (id: string | null) => void;
@@ -426,7 +426,9 @@ export const useProfileStore = create<ProfileState>()(
       gender: profile.gender,
       blood_group: profile.bloodGroup,
       avatar_url: profile.avatarUrl,
-      emergency_contacts: profile.emergencyContacts
+      emergency_contacts: profile.emergencyContacts,
+      parental_consent_verified_at: profile.parentalConsentVerifiedAt,
+      guardian_user_id: profile.guardianUserId
     }).select().single();
     
     if (error) {
@@ -454,10 +456,14 @@ export const useProfileStore = create<ProfileState>()(
         xp: data.xp || 0,
         level: data.level || 1,
         createdAt: data.created_at,
-        updatedAt: data.updated_at || data.created_at
+        updatedAt: data.updated_at || data.created_at,
+        parentalConsentVerifiedAt: data.parental_consent_verified_at,
+        guardianUserId: data.guardian_user_id
       };
       set((s) => ({ profiles: [...s.profiles, newProfile] }));
+      return newProfile.id;
     }
+    return null;
   },
   updateProfile: async (id, updates) => {
     set((s) => ({

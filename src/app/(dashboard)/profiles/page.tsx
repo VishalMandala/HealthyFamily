@@ -20,6 +20,8 @@ import { differenceInYears } from 'date-fns';
 
 const avatarColors = ['#171717', '#2563EB', '#059669', '#D97706', '#7C3AED', '#DB2777'];
 import { useRouter } from 'next/navigation';
+import { grantConsent } from '@/app/actions/consent';
+import { useAuthStore } from '@/lib/store';
 
 export default function ProfilesPage() {
   const router = useRouter();
@@ -27,6 +29,7 @@ export default function ProfilesPage() {
   const { family } = useFamilyStore();
   const { getMedicationsForProfile } = useMedicationStore();
   const { getAppointmentsForProfile } = useAppointmentStore();
+  const { user } = useAuthStore();
   const [mounted, setMounted] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
@@ -71,7 +74,7 @@ export default function ProfilesPage() {
       return;
     }
     
-    await addProfile({
+    const profileId = await addProfile({
       firstName: newProfile.firstName || '',
       lastName: newProfile.lastName || '',
       middleName: newProfile.middleName || '',
@@ -81,6 +84,8 @@ export default function ProfilesPage() {
       gender: newProfile.gender as any,
       bloodGroup: newProfile.bloodGroup as any,
       familyId: targetFamilyId,
+      parentalConsentVerifiedAt: new Date().toISOString(),
+      guardianUserId: user?.id,
       conditions: [],
       allergies: [],
       surgeries: [],
@@ -89,6 +94,12 @@ export default function ProfilesPage() {
       level: 1,
       xp: 0
     });
+
+    if (profileId && user?.id) {
+      // Grant Tier 0 compliance consents
+      await grantConsent(profileId, user.id, 'clinical_care');
+      await grantConsent(profileId, user.id, 'ai_processing');
+    }
 
     setNewProfile({ firstName: '', lastName: '', middleName: '', dateOfBirth: '', gender: 'other', bloodGroup: 'O+', phone: '', email: '' });
     setHasConsent(false);
@@ -349,13 +360,13 @@ export default function ProfilesPage() {
                       <input 
                         type="checkbox" 
                         id="consent-checkbox"
-                        className="mt-1"
+                        className="mt-1 w-4 h-4 rounded border-border"
                         checked={hasConsent}
                         onChange={(e) => setHasConsent(e.target.checked)}
                         required
                       />
-                      <label htmlFor="consent-checkbox" className="text-[11px] text-muted-foreground leading-tight">
-                        I legally attest that I am the parent, guardian, or authorized caregiver for this individual, and I have the legal right to manage their health records.
+                      <label htmlFor="consent-checkbox" className="text-xs text-muted-foreground leading-tight">
+                        <strong className="text-foreground">DPDP Act Compliance:</strong> By checking this, I legally attest that I am the verified parent or guardian of this minor. I grant explicit consent for their health data to be stored for clinical care and AI-assisted insights. This consent is recorded in the permanent audit ledger and can be withdrawn at any time.
                       </label>
                     </div>
                   )}

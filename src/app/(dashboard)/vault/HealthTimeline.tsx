@@ -33,7 +33,7 @@ export default function HealthTimeline({ profileId }: { profileId: string }) {
       const { data, error } = await supabase
         .from('fhir_observation')
         .select('*')
-        .eq('patient_id', profileId)
+        .eq('profile_id', profileId)
         .order('issued', { ascending: true });
         
       if (data) setObservations(data);
@@ -56,9 +56,11 @@ export default function HealthTimeline({ profileId }: { profileId: string }) {
     return null;
   }
 
-  // Group by LOINC or test name
+  // Group by LOINC + Unit to prevent mixing mismatched units
   const grouped = observations.reduce((acc, obs) => {
-    const key = obs.code_loinc || obs.code_text;
+    const baseKey = obs.code_loinc || obs.code_text;
+    const unitKey = obs.unit_ucum || obs.unit_original || 'nounit';
+    const key = `${baseKey}_${unitKey}`; // Must-fix 4: Split by unit to prevent dangerous mixed charting
     if (!acc[key]) acc[key] = [];
     acc[key].push(obs);
     return acc;
@@ -67,7 +69,23 @@ export default function HealthTimeline({ profileId }: { profileId: string }) {
   // Find trending analytes (ones with numeric values)
   const trending = Object.values(grouped).filter(group => group.length > 0 && group.some(o => o.value_quantity !== null));
 
-  if (trending.length === 0) return null;
+  if (trending.length === 0) {
+    return (
+      <div className="space-y-4 mb-10 mt-2">
+        <div className="flex items-center gap-2 mb-2">
+          <Activity className="w-5 h-5 text-[#2563EB]" />
+          <h3 className="text-lg font-bold tracking-tight text-foreground">Visual Health Timelines</h3>
+        </div>
+        <Card className="border border-dashed bg-card shadow-sm">
+          <CardContent className="h-[200px] flex flex-col items-center justify-center text-muted-foreground">
+            <Activity className="w-8 h-8 text-muted-foreground/30 mb-2" />
+            <p className="text-sm font-medium">No numerical trending data available yet.</p>
+            <p className="text-xs">Upload more lab reports to see your health trends.</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 mb-10 mt-2">

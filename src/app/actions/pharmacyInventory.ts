@@ -43,14 +43,13 @@ export async function processInventoryDeduction(orderId: string) {
   
   if (orderData.prescription_id) {
     const { data: presData } = await supabase
-      .from('vault_documents')
-      .select('extracted_data')
+      .from('fhir_document_reference')
+      .select('title')
       .eq('id', orderData.prescription_id)
       .single();
       
-    if (presData?.extracted_data?.prescriptions) {
-      medications = presData.extracted_data.prescriptions.map((p: any) => p.name || p.medication_name);
-    }
+    // Without extracted_data, we can't get medications automatically
+    // In a real app we'd fetch this from a linked MedicationRequest
   }
 
   if (orderData.medication_id) {

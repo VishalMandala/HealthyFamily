@@ -336,7 +336,7 @@ export async function getPlatformStats() {
     supabaseAdmin.from('appointments').select('*', { count: 'exact', head: true }),
     supabaseAdmin.from('appointments').select('*', { count: 'exact', head: true }).gte('created_at', new Date(new Date().setDate(1)).toISOString()),
     supabaseAdmin.from('families').select('*', { count: 'exact', head: true }),
-    supabaseAdmin.from('vault_documents').select('*', { count: 'exact', head: true }),
+    supabaseAdmin.from('fhir_document_reference').select('*', { count: 'exact', head: true }),
     supabaseAdmin.from('prescription_analyses').select('*', { count: 'exact', head: true }),
     supabaseAdmin.from('medications').select('*', { count: 'exact', head: true }),
     supabaseAdmin.from('appointments').select('*', { count: 'exact', head: true }).eq('type', 'telemedicine').in('status', ['active', 'in-progress']),

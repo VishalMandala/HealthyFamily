@@ -103,6 +103,8 @@ export interface PatientProfile extends Timestamped {
   avatarUrl?: string;
   phone?: string;
   email?: string;
+  parentalConsentVerifiedAt?: string;
+  guardianUserId?: string;
   conditions: MedicalCondition[];
   allergies: Allergy[];
   surgeries: Surgery[];

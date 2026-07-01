@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS public.radiology_reports (
   impression TEXT NOT NULL,
   severity TEXT NOT NULL CHECK (severity IN ('normal', 'benign', 'attention_needed', 'urgent')),
   date DATE NOT NULL,
-  source_document_id UUID REFERENCES public.documents(id) ON DELETE SET NULL,
+  source_document_id UUID REFERENCES public.vault_documents(id) ON DELETE SET NULL,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );

@@ -15,7 +15,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 export default function OnboardingWizard() {
   const router = useRouter();
   const [step, setStep] = useState(1);
-  const totalSteps = 3;
+  const totalSteps = 2;
 
   // Step 1 State
   const [inviteCode, setInviteCode] = useState('');
@@ -177,13 +177,13 @@ export default function OnboardingWizard() {
   const renderStepper = () => (
     <div className="mb-12 max-w-3xl mx-auto w-full">
       <div className="flex items-center justify-between">
-        {['Workspace Setup', 'Health Profile', 'Connect Devices'].map((label, index) => {
+        {['Workspace Setup', 'Health Profile'].map((label, index) => {
           const stepNum = index + 1;
           const isActive = step === stepNum;
           const isCompleted = step > stepNum;
           
           return (
-            <div key={stepNum} className="flex flex-col items-center relative w-1/3">
+            <div key={stepNum} className="flex flex-col items-center relative w-1/2">
               <div 
                 className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm z-10 transition-colors duration-300 ${
                   isActive ? 'bg-indigo-600 text-white ring-4 ring-indigo-100 dark:ring-indigo-900/50' :
@@ -439,64 +439,7 @@ export default function OnboardingWizard() {
             </motion.div>
           )}
 
-          {step === 3 && (
-            <motion.div
-              key="step3"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
-              transition={{ duration: 0.3 }}
-              className="max-w-3xl mx-auto w-full"
-            >
-              <div className="text-center mb-8">
-                <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                  <Activity className="w-8 h-8 text-blue-600 dark:text-blue-400" />
-                </div>
-                <h2 className="text-3xl font-bold tracking-tight text-foreground mb-3">Connect Wearables</h2>
-                <p className="text-muted-foreground">
-                  Sync your fitness trackers to automatically log your steps, heart rate, and sleep data into HealthyFamily.
-                </p>
-              </div>
 
-              <div className="grid sm:grid-cols-2 gap-6 mb-8">
-                <Card className="hover:border-blue-500/50 transition-colors cursor-pointer bg-white dark:bg-slate-900 shadow-sm border-2 border-border/50">
-                  <CardContent className="p-6 flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-black rounded-xl flex items-center justify-center text-white">
-                        <Apple className="w-6 h-6" />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-gray-900 dark:text-white">Apple Health</h3>
-                        <p className="text-sm text-gray-500">iOS only</p>
-                      </div>
-                    </div>
-                    <Button variant="outline" size="sm">Connect</Button>
-                  </CardContent>
-                </Card>
-
-                <Card className="hover:border-teal-500/50 transition-colors cursor-pointer bg-white dark:bg-slate-900 shadow-sm border-2 border-border/50">
-                  <CardContent className="p-6 flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-teal-500 rounded-xl flex items-center justify-center text-white">
-                        <Watch className="w-6 h-6" />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-gray-900 dark:text-white">Fitbit API</h3>
-                        <p className="text-sm text-gray-500">Cross-platform</p>
-                      </div>
-                    </div>
-                    <Button variant="outline" size="sm">Connect</Button>
-                  </CardContent>
-                </Card>
-              </div>
-
-              <div className="flex justify-center">
-                <Button size="lg" className="px-12 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full text-lg h-14 shadow-lg shadow-indigo-500/30" onClick={handleNextStep}>
-                  Go to Dashboard <ChevronRight className="w-5 h-5 ml-2" />
-                </Button>
-              </div>
-            </motion.div>
-          )}
 
         </AnimatePresence>
       </div>

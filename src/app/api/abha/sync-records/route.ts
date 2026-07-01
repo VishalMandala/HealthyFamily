@@ -114,20 +114,20 @@ Interpretation: Patient shows signs of pre-diabetes with elevated HbA1c and fast
       .from('vault_files')
       .getPublicUrl(filePath);
 
-    // Insert into vault_documents
+    // Insert into fhir_document_reference
     const { data: document, error: dbError } = await supabase
-      .from('vault_documents')
+      .from('fhir_document_reference')
       .insert({
         profile_id: profileId,
-        uploaded_by: user.id,
         title: 'Apollo Hospitals - Routine Checkup (ABDM Sync)',
-        category: 'lab-report',
-        file_type: 'txt',
-        file_size: mockReportContent.length,
-        file_url: publicUrl,
-        date: new Date().toISOString().split('T')[0],
-        tags: ['abdm', 'blood_test', 'auto-sync'],
-        is_parsed: false
+        category: 'clinical',
+        type_code: 'lab_report',
+        type_display: 'lab_report',
+        content_type: 'text/plain',
+        content_url: publicUrl,
+        date: new Date().toISOString(),
+        is_parsed: false,
+        status: 'current'
       })
       .select()
       .single();

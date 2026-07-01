@@ -27,7 +27,7 @@ const navItems = [
   { href: '/telemedicine', label: 'Telemedicine', translationKey: 'nav.telemedicine', icon: Video, category: 'CARE' },
   { href: '/visits', label: 'Visits', translationKey: 'nav.visits', icon: ClipboardList, category: 'CARE' },
   { href: '/prescriptions', label: 'Prescriptions', translationKey: 'nav.prescriptions', icon: FileText, category: 'CARE' },
-  { href: '/fitness', label: 'Fitness', translationKey: 'nav.fitness', icon: Activity, category: 'WELLNESS' },
+  // { href: '/fitness', label: 'Fitness', translationKey: 'nav.fitness', icon: Activity, category: 'WELLNESS' },
   { href: '/vaccinations', label: 'Vaccinations', translationKey: 'nav.vaccinations', icon: Syringe, category: 'WELLNESS' },
   { href: '/intelligence', label: 'Intelligence', translationKey: 'nav.intelligence', icon: TrendingUp, category: 'WELLNESS' },
   { href: '/discharge-care', label: 'Discharge Care', translationKey: 'nav.discharge_care', icon: Heart, category: 'WELLNESS' },

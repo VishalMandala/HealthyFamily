@@ -1,5 +1,5 @@
 CREATE TABLE public.insurance_marketplace_plans (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     provider_name TEXT NOT NULL,
     plan_name TEXT NOT NULL,
     type TEXT NOT NULL CHECK (type IN ('family_floater', 'individual')),

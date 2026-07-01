@@ -53,22 +53,21 @@ export default function VaultPage() {
 
   const fetchDocuments = async (profileId: string) => {
     const { data, error } = await supabase
-      .from('vault_documents')
+      .from('fhir_document_reference')
       .select('*')
       .eq('profile_id', profileId)
       .order('created_at', { ascending: false });
     
     if (data) {
-      // Map to camelCase for UI compatibility if needed, or just use as is
       setDocuments(data.map(d => ({
         id: d.id,
         profileId: d.profile_id,
         title: d.title,
-        category: d.category,
-        fileUrl: d.file_url,
+        category: d.type_display, // Mapped from category during migration
+        fileUrl: d.content_url,
         date: d.date,
-        tags: d.tags,
-        fileType: d.file_type,
+        tags: ['FHIR'],
+        fileType: d.content_type,
         isParsed: d.is_parsed
       })));
     }
@@ -148,6 +147,22 @@ export default function VaultPage() {
     setIsDragOver(false);
   };
 
+  const handleViewDocument = async (doc: any, e: React.MouseEvent) => {
+    e.stopPropagation(); // prevent card click if it's on a button
+    
+    // Attempt to generate signed URL
+    const { data, error } = await supabase.storage
+      .from('vault_files')
+      .createSignedUrl(doc.fileUrl, 300); // 5 minute TTL
+      
+    if (error || !data?.signedUrl) {
+      toast.error('Failed to access document. It may have been deleted.');
+      return;
+    }
+    
+    window.open(data.signedUrl, '_blank');
+  };
+
   const processUpload = async (files: FileList | File[]) => {
     if (!currentProfileId) {
       toast.error("Please select a profile first");
@@ -163,10 +178,6 @@ export default function VaultPage() {
     setUploadingFiles(prev => [...prev, ...newUploads]);
     setShowUploadModal(true);
 
-    const { data: userData } = await supabase.auth.getUser();
-    const userId = userData.user?.id;
-    if (!userId) return;
-
     for (let index = 0; index < fileArray.length; index++) {
       const file = fileArray[index];
       const currentLength = uploadingFiles.length; 
@@ -181,39 +192,32 @@ export default function VaultPage() {
 
         const category = type === 'dicom' ? 'scan' : (type === 'image' ? 'prescription' : 'lab_report');
 
-        const fileName = `${currentProfileId}/${Date.now()}_${file.name}`;
-        const { data: storageData, error: storageError } = await supabase.storage
-          .from('vault_files')
-          .upload(fileName, file, { cacheControl: '3600', upsert: false });
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('profileId', currentProfileId);
+        formData.append('category', category);
 
-        if (storageError) throw storageError;
+        const response = await fetch('/api/upload', {
+          method: 'POST',
+          body: formData,
+        });
 
-        const { data: { publicUrl } } = supabase.storage.from('vault_files').getPublicUrl(storageData.path);
+        if (!response.ok) {
+          const errData = await response.json();
+          throw new Error(errData.error || 'Upload failed');
+        }
 
-        const docRecord = {
-          profile_id: currentProfileId,
-          uploaded_by: userId,
-          title: file.name.replace(`.${ext}`, ''),
-          category: category,
-          file_type: type,
-          file_size: file.size,
-          date: new Date().toISOString().split('T')[0],
-          tags: ['Uploaded'],
-          file_url: publicUrl,
-        };
-
-        const { data: dbDoc, error: dbError } = await supabase.from('vault_documents').insert(docRecord).select().single();
-        if (dbError) throw dbError;
+        const { document: dbDoc } = await response.json();
 
         setDocuments(prev => [{
           id: dbDoc.id,
           profileId: dbDoc.profile_id,
           title: dbDoc.title,
-          category: dbDoc.category,
-          fileUrl: dbDoc.file_url,
+          category: dbDoc.type_display,
+          fileUrl: dbDoc.content_url, // This is now a storage path, not a public URL
           date: dbDoc.date,
-          tags: dbDoc.tags,
-          fileType: dbDoc.file_type,
+          tags: ['FHIR'],
+          fileType: dbDoc.content_type,
           isParsed: dbDoc.is_parsed
         }, ...prev]);
 
@@ -239,8 +243,9 @@ export default function VaultPage() {
           }).catch(console.error);
         }
 
-      } catch (error) {
+      } catch (error: any) {
         console.error("Upload error:", error);
+        toast.error(error.message || `Failed to upload ${file.name}`);
         setUploadingFiles(prev =>
           prev.map((f, i) => i === totalIndex ? { ...f, progress: 100, status: 'error' } : f)
         );
@@ -273,7 +278,7 @@ export default function VaultPage() {
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     try {
-      await supabase.from('vault_documents').delete().eq('id', id);
+      await supabase.from('fhir_document_reference').delete().eq('id', id);
       setDocuments(prev => prev.filter(d => d.id !== id));
       toast.success("Document deleted");
     } catch (e) {
@@ -491,7 +496,7 @@ export default function VaultPage() {
 
             if (viewMode === 'list') {
               return (
-                <Card key={doc.id} className="card-healthcare group hover:shadow-md transition-shadow cursor-pointer" onClick={() => window.open(doc.fileUrl, '_blank')}>
+                <Card key={doc.id} className="card-healthcare group hover:shadow-md transition-shadow cursor-pointer" onClick={(e) => handleViewDocument(doc, e)}>
                   <CardContent className="p-4">
                     <div className="flex items-center gap-4">
                       <div className="p-2.5 rounded-xl flex-shrink-0" style={{ backgroundColor: `${catInfo.color}15` }}>
@@ -527,7 +532,7 @@ export default function VaultPage() {
                       )}
 
                       <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity ml-auto">
-                        <button className="p-1.5 rounded-lg hover:bg-muted"><Eye className="w-3.5 h-3.5 text-muted-foreground" /></button>
+                        <button className="p-1.5 rounded-lg hover:bg-muted" onClick={(e) => handleViewDocument(doc, e)}><Eye className="w-3.5 h-3.5 text-muted-foreground" /></button>
                         <button className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950" onClick={(e) => handleDelete(doc.id, e)}><Trash2 className="w-3.5 h-3.5 text-red-500" /></button>
                       </div>
                     </div>
@@ -537,13 +542,13 @@ export default function VaultPage() {
             }
 
             return (
-              <Card key={doc.id} className="card-healthcare group overflow-hidden hover:shadow-md transition-shadow cursor-pointer" onClick={() => window.open(doc.fileUrl, '_blank')}>
+              <Card key={doc.id} className="card-healthcare group overflow-hidden hover:shadow-md transition-shadow cursor-pointer" onClick={(e) => handleViewDocument(doc, e)}>
                 <CardContent className="p-0">
                   <div className="h-32 flex flex-col items-center justify-center relative border-b border-border/40" style={{ backgroundColor: `${catInfo.color}08` }}>
                     <span className="text-3xl mb-2">{catInfo.icon}</span>
                     <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">{catInfo.label}</p>
                     <div className="absolute inset-0 bg-black/5 backdrop-blur-[1px] flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-all duration-200">
-                      <button className="p-2 rounded-md bg-white shadow-sm border border-border/50 hover:bg-muted text-foreground"><Eye className="w-4 h-4" /></button>
+                      <button className="p-2 rounded-md bg-white shadow-sm border border-border/50 hover:bg-muted text-foreground" onClick={(e) => handleViewDocument(doc, e)}><Eye className="w-4 h-4" /></button>
                       <button className="p-2 rounded-md bg-white shadow-sm border border-border/50 hover:bg-red-50 text-red-500" onClick={(e) => handleDelete(doc.id, e)}><Trash2 className="w-4 h-4" /></button>
                     </div>
                   </div>

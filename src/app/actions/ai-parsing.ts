@@ -39,7 +39,7 @@ export async function parseDocumentWithAI(documentId: string, profileId: string)
 
     // 1. Fetch the document record
     const { data: doc, error: docError } = await supabase
-      .from('vault_documents')
+      .from('fhir_document_reference')
       .select('*')
       .eq('id', documentId)
       .single();
@@ -48,19 +48,30 @@ export async function parseDocumentWithAI(documentId: string, profileId: string)
       throw new Error('Document not found');
     }
 
-    // 2. Fetch the file buffer using the public URL (since it's a public bucket for now)
-    // In a real secure app, we'd download via storage SDK with a signed URL or admin fetch
-    const response = await fetch(doc.file_url);
-    if (!response.ok) {
-      throw new Error('Failed to download document file');
+    // IDOR Check: Ensure the user actually has access to this profile
+    const { data: hasAccess, error: accessError } = await supabase.rpc('check_profile_access', {
+      target_profile_id: profileId
+    });
+    
+    if (accessError || !hasAccess) {
+      throw new Error('Unauthorized access to this document');
     }
 
-    const arrayBuffer = await response.arrayBuffer();
+    // 2. Fetch the file buffer using the Supabase Storage SDK (not public URL)
+    const { data: fileBlob, error: downloadError } = await supabase.storage
+      .from('vault_files')
+      .download(doc.content_url);
+
+    if (downloadError || !fileBlob) {
+      throw new Error('Failed to download document file securely');
+    }
+
+    const arrayBuffer = await fileBlob.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
     const base64Data = buffer.toString('base64');
     
     // Determine mime type from extension
-    const ext = doc.file_url.split('.').pop()?.toLowerCase();
+    const ext = doc.content_url.split('.').pop()?.toLowerCase();
     let mimeType = 'application/pdf';
     if (['jpg', 'jpeg'].includes(ext || '')) mimeType = 'image/jpeg';
     else if (ext === 'png') mimeType = 'image/png';
@@ -126,7 +137,7 @@ export async function parseDocumentWithAI(documentId: string, profileId: string)
 
     // 5. Update document status to parsed
     await supabase
-      .from('vault_documents')
+      .from('fhir_document_reference')
       .update({ is_parsed: true })
       .eq('id', documentId);
       

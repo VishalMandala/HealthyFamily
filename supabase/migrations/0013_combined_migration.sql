@@ -8,6 +8,7 @@ DROP TABLE IF EXISTS public.visits CASCADE;
 DROP TABLE IF EXISTS public.doctor_hospitals CASCADE;
 DROP TABLE IF EXISTS public.hospitals CASCADE;
 DROP TABLE IF EXISTS public.doctors CASCADE;
+DROP TABLE IF EXISTS public.family_doctors CASCADE;
 
 DROP TYPE IF EXISTS public.visit_status CASCADE;
 
@@ -203,9 +204,18 @@ CREATE POLICY "Users can access family visits" ON public.visits FOR ALL USING (
 -- Supabase Realtime
 -- ==========================================
 
-ALTER PUBLICATION supabase_realtime ADD TABLE public.doctors;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.visits;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.appointments;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'doctors') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.doctors;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'visits') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.visits;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'appointments') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.appointments;
+  END IF;
+END $$;
 -- ==========================================
 -- 0012_doctor_platform.sql
 -- Module 1: Doctor Authentication & Multi-tenant Marketplace

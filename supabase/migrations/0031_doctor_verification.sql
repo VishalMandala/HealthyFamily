@@ -23,7 +23,7 @@ ON CONFLICT (id) DO NOTHING;
 
 -- 3. Set up RLS on the storage bucket
 -- Enable RLS
-ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+
 
 -- Allow authenticated users to upload documents to the doctor-documents bucket
 CREATE POLICY "Doctors can upload their own documents" ON storage.objects

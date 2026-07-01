@@ -31,22 +31,34 @@ export async function indexDocumentForRAG(documentId: string, profileId: string)
 
     // 1. Fetch document metadata
     const { data: doc, error: docError } = await supabase
-      .from('vault_documents')
-      .select('file_url, title')
+      .from('fhir_document_reference')
+      .select('content_url, title')
       .eq('id', documentId)
       .single();
 
     if (docError || !doc) throw new Error('Document not found');
 
-    // 2. Fetch the file buffer
-    const response = await fetch(doc.file_url);
-    if (!response.ok) throw new Error('Failed to download document file');
+    // IDOR Check: Ensure the user actually has access to this profile
+    const { data: hasAccess, error: accessError } = await supabase.rpc('check_profile_access', {
+      target_profile_id: profileId
+    });
+    
+    if (accessError || !hasAccess) {
+      throw new Error('Unauthorized access to this document');
+    }
 
-    const arrayBuffer = await response.arrayBuffer();
+    // 2. Fetch the file buffer using Storage SDK
+    const { data: fileBlob, error: downloadError } = await supabase.storage
+      .from('vault_files')
+      .download(doc.content_url);
+
+    if (downloadError || !fileBlob) throw new Error('Failed to download document file securely');
+
+    const arrayBuffer = await fileBlob.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
     const base64Data = buffer.toString('base64');
     
-    const ext = doc.file_url.split('.').pop()?.toLowerCase();
+    const ext = doc.content_url.split('.').pop()?.toLowerCase();
     let mimeType = 'application/pdf';
     if (['jpg', 'jpeg'].includes(ext || '')) mimeType = 'image/jpeg';
     else if (ext === 'png') mimeType = 'image/png';
@@ -115,7 +127,7 @@ export async function indexDocumentForRAG(documentId: string, profileId: string)
 
     // 7. Mark document as indexed
     await supabase
-      .from('vault_documents')
+      .from('fhir_document_reference')
       .update({ is_indexed: true })
       .eq('id', documentId);
 
